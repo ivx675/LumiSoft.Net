@@ -1,9 +1,10 @@
-using System;
-using System.IO;
-using System.Collections.Generic;
-using System.Text;
-using System.Security.Cryptography.X509Certificates;
 using LumiSoft.Net.IO;
+using LumiSoft.Net.Mail;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
 
 namespace LumiSoft.Net.MIME
 {
@@ -18,6 +19,15 @@ namespace LumiSoft.Net.MIME
     /// </remarks>
     public class MIME_Message : MIME_Entity
     {
+        /// <summary>
+        /// Initializes static members of the <see cref="MIME_Message"/> class and registers
+        /// legacy Windows/ISO code page encodings (such as <c>windows-1257</c>) for MIME parsing.
+        /// </summary>
+        static MIME_Message()
+        {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        }
+
         private Stream? m_pStream = null;
 
         /// <summary>
