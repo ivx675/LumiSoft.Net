@@ -113,7 +113,7 @@ namespace LumiSoft.Net.SMTP.Server
 
         /// <summary>
         /// Validates an incoming SMTP sender against domain resolution, SPF policy evaluation,
-        /// MX/domain IP fallback (when no SPF record is published), and PTR verification.
+        /// and MX/domain IP fallback when no SPF record is published.
         /// </summary>
         /// <param name="remoteIP">The remote client IP address initiating the SMTP connection.</param>
         /// <param name="ehloName">The hostname or domain provided in the client's <c>EHLO</c>/<c>HELO</c> command.</param>
@@ -146,7 +146,7 @@ namespace LumiSoft.Net.SMTP.Server
                     detail: 1);
             }
 
-            // Evaluate SPF first so legitimate senders with valid SPF (and split/pool PTR records) pass cleanly.
+            // Evaluate SPF first so legitimate senders with valid SPF pass directly.
             var visitedDomains = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             StepOutcome spfOutcome = await EvaluateSpfRecursiveAsync(targetDomain, normalizedIp, visitedDomains, lookupCount: 0)
                 .ConfigureAwait(false);
@@ -170,15 +170,6 @@ namespace LumiSoft.Net.SMTP.Server
             }
             if (fallbackOutcome.Status == StepStatus.TemporaryFailure && fallbackOutcome.FailureResult != null) {
                 return fallbackOutcome.FailureResult;
-            }
-
-            // Only run the PTR check after SPF and MX/Domain IP fallback do not pass.
-            StepOutcome ptrOutcome = await VerifyPtrAsync(normalizedIp, ehloName).ConfigureAwait(false);
-            if (ptrOutcome.Status == StepStatus.TemporaryFailure && ptrOutcome.FailureResult != null) {
-                return ptrOutcome.FailureResult;
-            }
-            if (ptrOutcome.Status == StepStatus.PermanentFailure && ptrOutcome.FailureResult != null) {
-                return ptrOutcome.FailureResult;
             }
 
             return fallbackOutcome.FailureResult ?? Result.PermanentReject(
