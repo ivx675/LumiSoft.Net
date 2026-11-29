@@ -25,6 +25,9 @@ namespace LumiSoft.Net.IO
         private bool _isFinalized;
 
         private bool _disposed;
+        private int _buffersReturned;
+
+        private static readonly SearchValues<byte> WhitespaceBytes = SearchValues.Create("\r\n \t"u8);
 
         /// <summary>
         /// Initializes a new instance of the <see cref="Base64Stream"/> class with default read/write access and buffer sizing.
@@ -70,6 +73,8 @@ namespace LumiSoft.Net.IO
             else{
                 _stream.Dispose();
             }
+
+            ReturnPooledBuffers();
     
             base.Dispose(disposing);
         }
@@ -96,7 +101,25 @@ namespace LumiSoft.Net.IO
                 }
             }
 
+            ReturnPooledBuffers();
+
             GC.SuppressFinalize(this);
+        }
+
+        #endregion
+
+        #region method ReturnPooledBuffers
+
+        /// <summary>
+        /// Returns the rented read and filtered byte buffers back to <see cref="ArrayPool{T}.Shared"/>
+        /// in a thread-safe, idempotent manner when the stream is disposed.
+        /// </summary>
+        private void ReturnPooledBuffers()
+        {
+            if(Interlocked.Exchange(ref _buffersReturned, 1) == 0){
+                ArrayPool<byte>.Shared.Return(_readBuffer);
+                ArrayPool<byte>.Shared.Return(_filteredBuffer);
+            }
         }
 
         #endregion
@@ -177,27 +200,26 @@ namespace LumiSoft.Net.IO
                 ReadOnlySpan<byte> rawSpan = _readBuffer.AsSpan(_rolloverLen, bytesRead);
                 int sourceIdx = 0;
 
-                // JIT-optimized vectorized scan loop stripping newlines ('\r' and '\n') directly into _filteredBuffer
+                // JIT-optimized vectorized scan loop stripping MIME whitespace ('\r', '\n', ' ', '\t') directly into _filteredBuffer
                 while((uint)sourceIdx < (uint)rawSpan.Length){
                     ReadOnlySpan<byte> remaining = rawSpan.Slice(sourceIdx);
-                    int lineBreakIdx = remaining.IndexOfAny((byte)'\r', (byte)'\n');
+                    int wsIdx = remaining.IndexOfAny(WhitespaceBytes);
 
-                    if(lineBreakIdx < 0){
+                    if(wsIdx < 0){
                         remaining.CopyTo(_filteredBuffer.AsSpan(filteredCount));
                         filteredCount += remaining.Length;
                         break;
                     }
 
-                    if(lineBreakIdx > 0){
-                        remaining.Slice(0, lineBreakIdx).CopyTo(_filteredBuffer.AsSpan(filteredCount));
-                        filteredCount += lineBreakIdx;
+                    if(wsIdx > 0){
+                        remaining.Slice(0, wsIdx).CopyTo(_filteredBuffer.AsSpan(filteredCount));
+                        filteredCount += wsIdx;
                     }
 
-                    byte hit = remaining[lineBreakIdx];
-                    sourceIdx += lineBreakIdx + 1;
+                    sourceIdx += wsIdx + 1;
 
-                    // Handle CRLF pairs atomically
-                    if(hit == (byte)'\r' && (uint)sourceIdx < (uint)rawSpan.Length && rawSpan[sourceIdx] == (byte)'\n'){
+                    // Skip contiguous runs of whitespace (such as CRLF, empty lines, and leading spaces)
+                    while((uint)sourceIdx < (uint)rawSpan.Length && WhitespaceBytes.Contains(rawSpan[sourceIdx])){
                         sourceIdx++;
                     }
                 }
@@ -237,6 +259,10 @@ namespace LumiSoft.Net.IO
 
                 if(unconsumedCount > 0){
                     _filteredBuffer.AsSpan(bytesConsumed, unconsumedCount).CopyTo(_readBuffer);
+                }
+
+                if(bytesWritten == 0 && !_isEof){
+                    continue;
                 }
 
                 return bytesWritten;
