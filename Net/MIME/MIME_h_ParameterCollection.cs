@@ -52,8 +52,14 @@ namespace LumiSoft.Net.MIME
                 if(value != null && encoded && index == 0){
                     // Syntax: <charset>'<language>'<value>
                     string[] charset_language_value = value.Split('\'');
-                    // If charset missing, consider it as us-ascii.
-                    m_pEncoding = Encoding.GetEncoding(string.IsNullOrEmpty(charset_language_value[0]) ? "us-ascii" : charset_language_value[0]);
+                    try {
+                        // If charset missing, consider it as us-ascii.
+                        m_pEncoding = Encoding.GetEncoding(string.IsNullOrEmpty(charset_language_value[0]) ? "us-ascii" : charset_language_value[0]);
+                    }
+                    // Fall back to UTF8, if not supported charset.
+                    catch {
+                        m_pEncoding = Encoding.UTF8;
+                    }
                     value = charset_language_value[2];
                 }
 
