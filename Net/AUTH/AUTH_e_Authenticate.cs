@@ -5,7 +5,7 @@ using System.Text;
 namespace LumiSoft.Net.AUTH
 {
     /// <summary>
-    /// This class provides data for server userName/password authentications.
+    /// Provides data for user name and password authentication operations.
     /// </summary>
     public class AUTH_e_Authenticate : EventArgs
     {
@@ -15,20 +15,30 @@ namespace LumiSoft.Net.AUTH
         private string m_Password        = "";
 
         /// <summary>
-        /// Default constructor.
+        /// Initializes a new instance of the <see cref="AUTH_e_Authenticate"/> class.
         /// </summary>
-        /// <param name="authorizationID">Authorization ID.</param>
-        /// <param name="userName">User name.</param>
-        /// <param name="password">Password.</param>
-        /// <exception cref="ArgumentNullException">Is raised when <b>userName</b> is null reference.</exception>
-        /// <exception cref="ArgumentException">Is raised when any of the argumnets has invalid value.</exception>
+        /// <param name="authorizationID">
+        /// The authorization identity requested by the client.
+        /// </param>
+        /// <param name="userName">
+        /// The authentication identity supplied by the client.
+        /// </param>
+        /// <param name="password">
+        /// The password supplied by the client.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="userName"/> is <see langword="null"/>.
+        /// </exception>
+        /// <exception cref="ArgumentException">
+        /// Thrown when <paramref name="userName"/> is empty.
+        /// </exception>
         public AUTH_e_Authenticate(string authorizationID,string userName,string password)
         {
             if(userName == null){
-                throw new ArgumentNullException("userName");
+                throw new ArgumentNullException(nameof(userName));
             }
             if(userName == string.Empty){
-                throw new ArgumentException("Argument 'userName' value must be specified.","userName");
+                throw new ArgumentException("Argument 'userName' value must be specified.",nameof(userName));
             }
 
             m_AuthorizationID = authorizationID;
@@ -40,7 +50,7 @@ namespace LumiSoft.Net.AUTH
         #region Properties implementation
 
         /// <summary>
-        /// Gets or sets if specified user is authenticated.
+        /// Gets or sets a value indicating whether the supplied credentials have been successfully authenticated.
         /// </summary>
         public bool IsAuthenticated
         {
@@ -50,15 +60,18 @@ namespace LumiSoft.Net.AUTH
         }
 
         /// <summary>
-        /// Gets authorization ID.
+        /// Gets the authorization identity requested by the client.
         /// </summary>
+        /// <remarks>
+        /// This value may be empty when no explicit authorization identity was supplied.
+        /// </remarks>
         public string AuthorizationID
         {
             get{ return m_AuthorizationID; }
         }
 
         /// <summary>
-        /// Gets user name.
+        /// Gets the authentication identity supplied by the client.
         /// </summary>
         public string UserName
         {
@@ -66,7 +79,7 @@ namespace LumiSoft.Net.AUTH
         }
 
         /// <summary>
-        /// Gets password.
+        /// Gets the password supplied by the client.
         /// </summary>
         public string Password
         {

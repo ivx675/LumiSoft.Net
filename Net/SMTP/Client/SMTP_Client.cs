@@ -813,7 +813,7 @@ namespace LumiSoft.Net.SMTP.Client
 
             string authCommand;
             if(sasl.SupportsInitialResponse){
-                authCommand = "AUTH " + sasl.Name + " " + Convert.ToBase64String(sasl.Continue(null)) + "\r\n";
+                authCommand = "AUTH " + sasl.Name + " " + Convert.ToBase64String(await sasl.ContinueAsync(null)) + "\r\n";
             }
             else{
                 authCommand = "AUTH " + sasl.Name + "\r\n";
@@ -840,7 +840,7 @@ namespace LumiSoft.Net.SMTP.Client
                     // 334 base64Data, we need to decode it and pass to SASL auth mechanism.
 
                     // Pass server response to SASL authentication.
-                    byte[] saslResponse = sasl.Continue(Convert.FromBase64String(smtpResponse.ReplyLines[0].Text));
+                    byte[] saslResponse = await sasl.ContinueAsync(Convert.FromBase64String(smtpResponse.ReplyLines[0].Text));
                     
                     string clientResponse;
                     // SASL auth requested canel. Canele reply is not encoded single token '='.

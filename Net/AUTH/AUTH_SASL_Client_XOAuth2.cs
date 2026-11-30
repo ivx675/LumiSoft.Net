@@ -5,8 +5,12 @@ using System.Text;
 namespace LumiSoft.Net.AUTH
 {
     /// <summary>
-    /// This class implements <b>XOAUTH2</b> authentication.
+    /// Implements the SASL "XOAUTH2" authentication mechanism.
     /// </summary>
+    /// <remarks>
+    /// XOAUTH2 is a non-standard OAuth-based SASL mechanism commonly used by
+    /// mail servers and clients to authenticate using OAuth access tokens.
+    /// </remarks>
     public class AUTH_SASL_Client_XOAuth2 : AUTH_SASL_Client
     {
         private bool   m_IsCompleted = false;
@@ -14,25 +18,35 @@ namespace LumiSoft.Net.AUTH
         private string m_AccessToken;
 
         /// <summary>
-        /// Default constructor.
+        /// Initializes a new instance of the <see cref="AUTH_SASL_Client_XOAuth2"/> class.
         /// </summary>
-        /// <param name="userName">User login name.</param>
-        /// <param name="accessToken">The access Token.</param>
-        /// <exception cref="ArgumentNullException">Is raised when <b>userName</b> or <b>accessToken</b> is null reference.</exception>
-        /// <exception cref="ArgumentException">Is raised when any of the arguments has invalid value.</exception>
+        /// <param name="userName">
+        /// The authentication identity.
+        /// </param>
+        /// <param name="accessToken">
+        /// The OAuth access token.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="userName"/> or <paramref name="accessToken"/>
+        /// is <see langword="null"/>.
+        /// </exception>
+        /// <exception cref="ArgumentException">
+        /// Thrown when <paramref name="userName"/> or <paramref name="accessToken"/>
+        /// is empty.
+        /// </exception>
         public AUTH_SASL_Client_XOAuth2(string userName, string accessToken)
         {
             if(userName == null){
-                throw new ArgumentNullException("userName");
+                throw new ArgumentNullException(nameof(userName));
             }
             if(userName == ""){
-                throw new ArgumentException("Argument 'userName' value must be specified.", "userName");
+                throw new ArgumentException("Argument 'userName' value must be specified.", nameof(userName));
             }
             if(accessToken == null){
-                throw new ArgumentNullException("accessToken");
+                throw new ArgumentNullException(nameof(accessToken));
             }
             if(accessToken == ""){
-                throw new ArgumentException("Argument 'accessToken' value must be specified.", "accessToken");
+                throw new ArgumentException("Argument 'accessToken' value must be specified.", nameof(accessToken));
             }
 
             m_UserName = userName;
@@ -40,16 +54,22 @@ namespace LumiSoft.Net.AUTH
         }
 
 
-        #region method Continue
+        #region method ContinueAsync
 
         /// <summary>
-        /// Continues authentication process.
+        /// Continues the authentication process asynchronously.
         /// </summary>
-        /// <param name="serverResponse">Server sent SASL response.</param>
-        /// <returns>Returns challenge request what must be sent to server or null if authentication has completed.</returns>
-        /// <exception cref="ArgumentNullException">Is raised when <b>serverResponse</b> is null reference.</exception>
-        /// <exception cref="InvalidOperationException">Is raised when this method is called when authentication is completed.</exception>
-        public override byte[] Continue(byte[]? serverResponse)
+        /// <param name="serverResponse">
+        /// The SASL response received from the server. This parameter is ignored by
+        /// the XOAUTH2 mechanism.
+        /// </param>
+        /// <returns>
+        /// A task whose result contains the initial XOAUTH2 authentication response.
+        /// </returns>
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when authentication has already completed.
+        /// </exception>
+        public override Task<byte[]> ContinueAsync(byte[]? serverResponse)
         {
             if(m_IsCompleted){
                 throw new InvalidOperationException("Authentication is completed.");
@@ -59,7 +79,7 @@ namespace LumiSoft.Net.AUTH
 
             string initialClientResponse = "user=" + m_UserName + "\u0001auth=Bearer " + m_AccessToken + "\u0001\u0001"; 
 
-            return Encoding.UTF8.GetBytes(initialClientResponse);
+            return Task.FromResult(Encoding.UTF8.GetBytes(initialClientResponse));
         }
 
         #endregion
@@ -68,7 +88,7 @@ namespace LumiSoft.Net.AUTH
         #region Properties implementation
 
         /// <summary>
-        /// Gets if the authentication exchange has completed.
+        /// Gets a value indicating whether the authentication exchange has completed.
         /// </summary>
         public override bool IsCompleted
         {
@@ -76,7 +96,7 @@ namespace LumiSoft.Net.AUTH
         }
 
         /// <summary>
-        /// Returns always "LOGIN".
+        /// Gets the SASL mechanism name.
         /// </summary>
         public override string Name
         {
@@ -84,7 +104,7 @@ namespace LumiSoft.Net.AUTH
         }
 
         /// <summary>
-        /// Gets user login name.
+        /// Gets the authentication identity used by this mechanism.
         /// </summary>
         public override string UserName
         {
@@ -92,8 +112,13 @@ namespace LumiSoft.Net.AUTH
         }
 
         /// <summary>
-        /// Returns always true, because XOAUTH2 authentication method supports SASL client "inital response".
+        /// Gets a value indicating whether the mechanism supports an initial client response.
         /// </summary>
+        /// <remarks>
+        /// XOAUTH2 sends the access token as part of the initial authentication
+        /// request and therefore does not require an additional challenge-response
+        /// round trip.
+        /// </remarks>
         public override bool SupportsInitialResponse
         {
             get{ return true; }

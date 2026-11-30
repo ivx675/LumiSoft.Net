@@ -224,24 +224,24 @@ namespace LumiSoft.Net.FTP.Server
 
         #endregion
 
-        private Dictionary<string,AUTH_SASL_ServerMechanism> m_pAuthentications;
-        private bool                                         m_SessionRejected  = false;
-        private int                                          m_BadCommands      = 0;
-        private string?                                      m_UserName         = null;
-        private GenericIdentity?                             m_pUser            = null;
-		private string                                       m_CurrentDir       = "/";
-		private string                                       m_RenameFrom       = "";
-        private DataConnection?                              m_pDataConnection  = null;
-		private bool                                         m_PassiveMode      = false;
-        private Socket?                                      m_pPassiveSocket   = null;
-		private IPEndPoint?                                  m_pDataConEndPoint = null;
+        private Dictionary<string,AUTH_SASL_Server> m_pAuthentications;
+        private bool                                m_SessionRejected  = false;
+        private int                                 m_BadCommands      = 0;
+        private string?                             m_UserName         = null;
+        private GenericIdentity?                    m_pUser            = null;
+		private string                              m_CurrentDir       = "/";
+		private string                              m_RenameFrom       = "";
+        private DataConnection?                     m_pDataConnection  = null;
+		private bool                                m_PassiveMode      = false;
+        private Socket?                             m_pPassiveSocket   = null;
+		private IPEndPoint?                         m_pDataConEndPoint = null;
 
         /// <summary>
         /// Default constructor.
         /// </summary>
         public FTP_Session()
         {
-            m_pAuthentications = new Dictionary<string,AUTH_SASL_ServerMechanism>(StringComparer.InvariantCultureIgnoreCase);
+            m_pAuthentications = new Dictionary<string,AUTH_SASL_Server>(StringComparer.InvariantCultureIgnoreCase);
         }
 
         #region method Dispose
@@ -1789,7 +1789,7 @@ namespace LumiSoft.Net.FTP.Server
         /// Gets supported SASL authentication methods collection.
         /// </summary>
         /// <exception cref="ObjectDisposedException">Is raised when this object is disposed and this property is accessed.</exception>
-        public Dictionary<string,AUTH_SASL_ServerMechanism> Authentications
+        public Dictionary<string,AUTH_SASL_Server> Authentications
         {
             get{
                 if(this.IsDisposed){

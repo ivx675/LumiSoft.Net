@@ -13,23 +13,23 @@ namespace LumiSoft.Net.SMTP.Server
     /// </summary>
     public class SMTP_Session : TCP_ServerSession
     {
-        private Dictionary<string,AUTH_SASL_ServerMechanism> m_pAuthentications;
-        private int                                          m_BadCommands      = 0;
-        private int                                          m_Transactions     = 0;
-        private bool                                         m_SessionRejected  = false;
-        private string?                                      m_EhloHost         = null;
-        private GenericIdentity?                             m_pUser            = null;
-        private SMTP_t_MailFrom?                             m_pFrom            = null;
-        private Dictionary<string,SMTP_t_RcptTo>             m_pTo;
-        private Stream?                                      m_pMessageStream   = null;
-        private int                                          m_BDatReadedCount  = 0;
+        private Dictionary<string,AUTH_SASL_Server> m_pAuthentications;
+        private int                                 m_BadCommands      = 0;
+        private int                                 m_Transactions     = 0;
+        private bool                                m_SessionRejected  = false;
+        private string?                             m_EhloHost         = null;
+        private GenericIdentity?                    m_pUser            = null;
+        private SMTP_t_MailFrom?                    m_pFrom            = null;
+        private Dictionary<string,SMTP_t_RcptTo>    m_pTo;
+        private Stream?                             m_pMessageStream   = null;
+        private int                                 m_BDatReadedCount  = 0;
 
         /// <summary>
         /// Default constructor.
         /// </summary>
         public SMTP_Session()
         {
-            m_pAuthentications = new Dictionary<string,AUTH_SASL_ServerMechanism>(StringComparer.OrdinalIgnoreCase);
+            m_pAuthentications = new Dictionary<string,AUTH_SASL_Server>(StringComparer.OrdinalIgnoreCase);
             m_pTo = new Dictionary<string,SMTP_t_RcptTo>(StringComparer.OrdinalIgnoreCase);
         }
 
@@ -346,8 +346,8 @@ namespace LumiSoft.Net.SMTP.Server
             }
             
             List<string> sasl = new List<string>();
-            foreach(AUTH_SASL_ServerMechanism authMechanism in this.Authentications.Values){
-                if(!authMechanism.RequireSSL || (authMechanism.RequireSSL && this.IsSecureConnection)){
+            foreach(AUTH_SASL_Server authMechanism in this.Authentications.Values){
+                if(!authMechanism.RequiresSecureConnection || (authMechanism.RequiresSecureConnection && this.IsSecureConnection)){
                     sasl.Add(authMechanism.Name);
                 }
             }
@@ -600,7 +600,7 @@ namespace LumiSoft.Net.SMTP.Server
             #endregion
 
             
-            AUTH_SASL_ServerMechanism? auth = null;
+            AUTH_SASL_Server? auth = null;
             if(!m_pAuthentications.TryGetValue(mechanism,out auth)){
                 string text = "Unrecognized authentication type.";
                 await SendResponseAsync(new SMTP_ServerResponse(504,new SMTP_t_EnhancedStatusCode(5,5,4),text));
@@ -608,7 +608,7 @@ namespace LumiSoft.Net.SMTP.Server
                 return;
             }
 
-            if(auth.RequireSSL && !this.IsSecureConnection){
+            if(auth.RequiresSecureConnection && !this.IsSecureConnection){
                 string text = "Encryption required for requested authentication mechanism.";
                 await SendResponseAsync(new SMTP_ServerResponse(538,new SMTP_t_EnhancedStatusCode(5,7,11),text));
 
@@ -618,7 +618,7 @@ namespace LumiSoft.Net.SMTP.Server
             byte[] clientResponse = initialClientResponse;            
             auth.Reset();
             while(true){
-                byte[]? serverResponse = auth.Continue(clientResponse);
+                byte[]? serverResponse = await auth.ContinueAsync(clientResponse);
                 // Authentication completed.
                 if(auth.IsCompleted){
                     if(auth.IsAuthenticated){
@@ -1792,14 +1792,14 @@ namespace LumiSoft.Net.SMTP.Server
         /// <summary>
         /// Gets the collection of supported SASL authentication mechanisms for
         /// this SMTP server. The returned dictionary maps mechanism names to
-        /// their corresponding <see cref="AUTH_SASL_ServerMechanism"/> instances.
+        /// their corresponding <see cref="AUTH_SASL_Server"/> instances.
         /// Applications may add or remove mechanisms from this collection to
         /// customize the server's available authentication methods.
         /// </summary>
         /// <exception cref="ObjectDisposedException">
         /// Thrown if this object has been disposed and the property is accessed.
         /// </exception>
-        public Dictionary<string,AUTH_SASL_ServerMechanism> Authentications
+        public Dictionary<string,AUTH_SASL_Server> Authentications
         {
             get{
                 if(this.IsDisposed){

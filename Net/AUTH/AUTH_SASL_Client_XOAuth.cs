@@ -5,8 +5,12 @@ using System.Text;
 namespace LumiSoft.Net.AUTH
 {
     /// <summary>
-    /// This class implements <b>XOAUTH</b> authentication.
+    /// Implements the SASL "XOAUTH" authentication mechanism.
     /// </summary>
+    /// <remarks>
+    /// XOAUTH is a legacy OAuth-based SASL mechanism that authenticates using a
+    /// pre-generated OAuth authentication string.
+    /// </remarks>
     public class AUTH_SASL_Client_XOAuth : AUTH_SASL_Client
     {
         private bool   m_IsCompleted = false;
@@ -14,25 +18,35 @@ namespace LumiSoft.Net.AUTH
         private string m_AuthString;       
 
         /// <summary>
-        /// Default constructor.
+        /// Initializes a new instance of the <see cref="AUTH_SASL_Client_XOAuth"/> class.
         /// </summary>
-        /// <param name="userName">User login name.</param>
-        /// <param name="authString">OAUTH authentication string.</param>
-        /// <exception cref="ArgumentNullException">Is raised when <b>userName</b> or <b>authString</b> is null reference.</exception>
-        /// <exception cref="ArgumentException">Is riased when any of the arguments has invalid value.</exception>
+        /// <param name="userName">
+        /// The authentication identity.
+        /// </param>
+        /// <param name="authString">
+        /// The OAuth authentication string.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="userName"/> or <paramref name="authString"/>
+        /// is <see langword="null"/>.
+        /// </exception>
+        /// <exception cref="ArgumentException">
+        /// Thrown when <paramref name="userName"/> or <paramref name="authString"/>
+        /// is empty.
+        /// </exception>
         public AUTH_SASL_Client_XOAuth(string userName,string authString)
         {
             if(userName == null){
-                throw new ArgumentNullException("userName");
+                throw new ArgumentNullException(nameof(userName));
             }
             if(userName == ""){
-                throw new ArgumentException("Argument 'userName' value must be specified.","userName");
+                throw new ArgumentException("Argument 'userName' value must be specified.",nameof(userName));
             }
             if(authString == null){
-                throw new ArgumentNullException("authString");
+                throw new ArgumentNullException(nameof(authString));
             }
             if(authString == ""){
-                throw new ArgumentException("Argument 'authString' value must be specified.","authString");
+                throw new ArgumentException("Argument 'authString' value must be specified.",nameof(authString));
             }
 
             m_UserName   = userName;
@@ -40,16 +54,22 @@ namespace LumiSoft.Net.AUTH
         }
 
 
-        #region method Continue
+        #region method ContinueAsync
 
         /// <summary>
-        /// Continues authentication process.
+        /// Continues the authentication process asynchronously.
         /// </summary>
-        /// <param name="serverResponse">Server sent SASL response.</param>
-        /// <returns>Returns challenge request what must be sent to server or null if authentication has completed.</returns>
-        /// <exception cref="ArgumentNullException">Is raised when <b>serverResponse</b> is null reference.</exception>
-        /// <exception cref="InvalidOperationException">Is raised when this method is called when authentication is completed.</exception>
-        public override byte[] Continue(byte[]? serverResponse)
+        /// <param name="serverResponse">
+        /// The SASL response received from the server. This parameter is ignored by
+        /// the XOAUTH mechanism.
+        /// </param>
+        /// <returns>
+        /// A task whose result contains the initial XOAUTH authentication response.
+        /// </returns>
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when authentication has already completed.
+        /// </exception>
+        public override Task<byte[]> ContinueAsync(byte[]? serverResponse)
         {            
             if(m_IsCompleted){
                 throw new InvalidOperationException("Authentication is completed.");
@@ -57,7 +77,7 @@ namespace LumiSoft.Net.AUTH
 
             m_IsCompleted = true;
 
-            return Encoding.UTF8.GetBytes(m_AuthString);
+            return Task.FromResult(Encoding.UTF8.GetBytes(m_AuthString));
         }
 
         #endregion
@@ -66,7 +86,7 @@ namespace LumiSoft.Net.AUTH
         #region Properties implementation
 
         /// <summary>
-        /// Gets if the authentication exchange has completed.
+        /// Gets a value indicating whether the authentication exchange has completed.
         /// </summary>
         public override bool IsCompleted
         {
@@ -74,7 +94,7 @@ namespace LumiSoft.Net.AUTH
         }
 
         /// <summary>
-        /// Returns always "LOGIN".
+        /// Gets the SASL mechanism name.
         /// </summary>
         public override string Name
         {
@@ -82,7 +102,7 @@ namespace LumiSoft.Net.AUTH
         }
 
         /// <summary>
-        /// Gets user login name.
+        /// Gets the authentication identity used by this mechanism.
         /// </summary>
         public override string UserName
         {
@@ -90,8 +110,13 @@ namespace LumiSoft.Net.AUTH
         }
 
         /// <summary>
-        /// Returns always true, because XOAUTH authentication method supports SASL client "inital response".
+        /// Gets a value indicating whether the mechanism supports an initial client response.
         /// </summary>
+        /// <remarks>
+        /// XOAUTH sends the authentication data as part of the initial authentication
+        /// request and therefore does not require an additional challenge-response
+        /// round trip.
+        /// </remarks>
         public override bool SupportsInitialResponse
         {
             get{ return true; }

@@ -5,7 +5,7 @@ using System.Text;
 namespace LumiSoft.Net.AUTH
 {
     /// <summary>
-    /// This class provides data for server authentication mechanisms <b>GetUserInfo</b> event.
+    /// Provides user information requested by authentication mechanisms.
     /// </summary>
     public class AUTH_e_UserInfo : EventArgs
     {
@@ -14,18 +14,24 @@ namespace LumiSoft.Net.AUTH
         private string m_Password   = "";
 
         /// <summary>
-        /// Default constructor.
+        /// Initializes a new instance of the <see cref="AUTH_e_UserInfo"/> class.
         /// </summary>
-        /// <param name="userName">User name.</param>
-        /// <exception cref="ArgumentNullException">Is raised when <b>userName</b> is null reference.</exception>
-        /// <exception cref="ArgumentException">Is raised when any of the arguments has invalid value.</exception>
+        /// <param name="userName">
+        /// The user name whose information is being requested.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="userName"/> is <see langword="null"/>.
+        /// </exception>
+        /// <exception cref="ArgumentException">
+        /// Thrown when <paramref name="userName"/> is empty.
+        /// </exception>
         public AUTH_e_UserInfo(string userName)
         {
             if(userName == null){
-                throw new ArgumentNullException("userName");
+                throw new ArgumentNullException(nameof(userName));
             }
             if(userName == string.Empty){
-                throw new ArgumentException("Argument 'userName' value must be specified.","userName");
+                throw new ArgumentException("Argument 'userName' value must be specified.",nameof(userName));
             }
 
             m_UserName = userName;
@@ -35,7 +41,7 @@ namespace LumiSoft.Net.AUTH
         #region Properties implementation
 
         /// <summary>
-        /// Gets or sets if specified user exists.
+        /// Gets or sets a value indicating whether the requested user exists.
         /// </summary>
         public bool UserExists 
         {
@@ -45,7 +51,7 @@ namespace LumiSoft.Net.AUTH
         }
 
         /// <summary>
-        /// Gets user name.
+        /// Gets the user name whose information was requested.
         /// </summary>
         public string UserName
         {
@@ -53,8 +59,13 @@ namespace LumiSoft.Net.AUTH
         }
 
         /// <summary>
-        /// Gets or sets user password.
+        /// Gets or sets the user's password.
         /// </summary>
+        /// <remarks>
+        /// Authentication mechanisms such as CRAM-MD5 and DIGEST-MD5 may require
+        /// access to the user's password in order to validate authentication
+        /// responses.
+        /// </remarks>
         public string Password
         {
             get{ return m_Password; }

@@ -319,7 +319,7 @@ namespace LumiSoft.Net.IMAP.Server
 
         #endregion
 
-        private Dictionary<string,AUTH_SASL_ServerMechanism> m_pAuthentications;
+        private Dictionary<string,AUTH_SASL_Server> m_pAuthentications;
         private bool                                         m_SessionRejected  = false;
         private int                                          m_BadCommands      = 0;
         private List<string>                                 m_pCapabilities;
@@ -333,7 +333,7 @@ namespace LumiSoft.Net.IMAP.Server
         /// </summary>
         public IMAP_Session()
         {
-            m_pAuthentications = new Dictionary<string,AUTH_SASL_ServerMechanism>(StringComparer.CurrentCultureIgnoreCase);
+            m_pAuthentications = new Dictionary<string,AUTH_SASL_Server>(StringComparer.CurrentCultureIgnoreCase);
 
             m_pCapabilities = new List<string>();
             m_pCapabilities.AddRange(new string[]{"IMAP4rev2","NAMESPACE","QUOTA","ACL","IDLE","ENABLE","UTF8=ACCEPT","SASL-IR","UIDPLUS"});
@@ -760,7 +760,7 @@ namespace LumiSoft.Net.IMAP.Server
             foreach(string c in m_pCapabilities){
                 capabilities.Add(c);
             }
-            foreach(AUTH_SASL_ServerMechanism auth in this.Authentications.Values){
+            foreach(AUTH_SASL_Server auth in this.Authentications.Values){
                 capabilities.Add("AUTH=" + auth.Name);
             }
             
@@ -1036,10 +1036,10 @@ namespace LumiSoft.Net.IMAP.Server
             }
 
             byte[] clientResponse = initialClientResponse;
-            AUTH_SASL_ServerMechanism auth = this.Authentications[mechanism];            
+            AUTH_SASL_Server auth = this.Authentications[mechanism];            
             auth.Reset();
             while(true){
-                byte[]? serverResponse = auth.Continue(clientResponse);
+                byte[]? serverResponse = await auth.ContinueAsync(clientResponse);
                 // Authentication completed.
                 if(auth.IsCompleted){
                     if(auth.IsAuthenticated){
@@ -5167,7 +5167,7 @@ namespace LumiSoft.Net.IMAP.Server
             foreach(string c in m_pCapabilities){
                 capabilities.Add(c);
             }
-            foreach(AUTH_SASL_ServerMechanism auth in this.Authentications.Values){
+            foreach(AUTH_SASL_Server auth in this.Authentications.Values){
                 capabilities.Add("AUTH=" + auth.Name);
             }
 
@@ -5798,7 +5798,7 @@ namespace LumiSoft.Net.IMAP.Server
         /// <exception cref="ObjectDisposedException">
         /// Thrown when this session has been disposed.
         /// </exception>
-        public Dictionary<string,AUTH_SASL_ServerMechanism> Authentications
+        public Dictionary<string,AUTH_SASL_Server> Authentications
         {
             get{
                 if(this.IsDisposed){

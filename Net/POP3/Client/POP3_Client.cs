@@ -1309,7 +1309,7 @@ namespace LumiSoft.Net.POP3.Client
         /// </code>
         /// <para>
         /// Each challenge is decoded and passed to the SASL mechanism via
-        /// <see cref="AUTH_SASL_Client.Continue"/>.  The resulting client
+        /// <see cref="AUTH_SASL_Client.ContinueAsync"/>.  The resulting client
         /// response is base64-encoded and sent back to the server.  The loop
         /// continues until the server returns either:
         /// </para>
@@ -1396,7 +1396,7 @@ namespace LumiSoft.Net.POP3.Client
 
             string authCommand;
             if(sasl.SupportsInitialResponse){
-                authCommand = "AUTH " + sasl.Name + " " + Convert.ToBase64String(sasl.Continue(null)) + "\r\n";
+                authCommand = "AUTH " + sasl.Name + " " + Convert.ToBase64String(await sasl.ContinueAsync(null)) + "\r\n";
             }
             else{
                 authCommand = "AUTH " + sasl.Name + "\r\n";
@@ -1428,7 +1428,7 @@ namespace LumiSoft.Net.POP3.Client
                     // + base64Data, we need to decode it and pass to SASL auth mechanism.
 
                     // Pass server response to SASL authentication.
-                    byte[] saslResponse = sasl.Continue(Convert.FromBase64String(serverResponseText.Substring(1).Trim()));
+                    byte[] saslResponse = await sasl.ContinueAsync(Convert.FromBase64String(serverResponseText.Substring(1).Trim()));
                     
                     string clientResponse;
                     // SASL auth requested canel. Cancel reply is not encoded single token '='.

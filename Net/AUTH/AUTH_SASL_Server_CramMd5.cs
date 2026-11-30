@@ -6,24 +6,30 @@ using System.Security.Cryptography;
 namespace LumiSoft.Net.AUTH
 {
     /// <summary>
-    /// Implements "CRAM-MD5" authenticaiton. Defined in RFC 2195.
+    /// Implements the SASL "CRAM-MD5" authentication mechanism as defined in RFC 2195.
     /// </summary>
-    public class AUTH_SASL_ServerMechanism_CramMd5 : AUTH_SASL_ServerMechanism
+    /// <remarks>
+    /// CRAM-MD5 uses a challenge-response exchange based on HMAC-MD5 and does not
+    /// transmit the user's password in clear text.
+    /// </remarks>
+    public class AUTH_SASL_Server_CramMd5 : AUTH_SASL_Server
     {
-        private bool   m_IsCompleted     = false;
-        private bool   m_IsAuthenticated = false;
-        private bool   m_RequireSSL      = false;
-        private string m_UserName        = "";
-        private int    m_State           = 0;
-        private string m_Key             = "";
+        private bool   m_IsCompleted              = false;
+        private bool   m_IsAuthenticated          = false;
+        private bool   m_RequiresSecureConnection = false;
+        private string m_UserName                 = "";
+        private int    m_State                    = 0;
+        private string m_Key                      = "";
 
         /// <summary>
-        /// Default constructor.
+        /// Initializes a new instance of the <see cref="AUTH_SASL_Server_CramMd5"/> class.
         /// </summary>
-        /// <param name="requireSSL">Specifies if this mechanism is available to SSL connections only.</param>
-        public AUTH_SASL_ServerMechanism_CramMd5(bool requireSSL)
+        /// <param name="requiresSecureConnection">
+        /// Specifies whether this mechanism is available only over a secure connection.
+        /// </param>
+        public AUTH_SASL_Server_CramMd5(bool requiresSecureConnection)
         {
-            m_RequireSSL = requireSSL;
+            m_RequiresSecureConnection = requiresSecureConnection;
         }
 
 
@@ -43,18 +49,25 @@ namespace LumiSoft.Net.AUTH
 
         #endregion
 
-        #region override method Continue
+        #region override method ContinueAsync
 
         /// <summary>
-        /// Continues authentication process.
+        /// Continues the authentication process asynchronously.
         /// </summary>
-        /// <param name="clientResponse">Client sent SASL response.</param>
-        /// <returns>Retunrns challenge response what must be sent to client or null if authentication has completed.</returns>
-        /// <exception cref="ArgumentNullException">Is raised when <b>clientResponse</b> is null reference.</exception>
-        public override byte[]? Continue(byte[] clientResponse)
+        /// <param name="clientResponse">
+        /// The SASL response received from the client.
+        /// </param>
+        /// <returns>
+        /// A task whose result contains the challenge that must be sent to the client,
+        /// or <see langword="null"/> if authentication has completed.
+        /// </returns>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="clientResponse"/> is <see langword="null"/>.
+        /// </exception>
+        public override async Task<byte[]?> ContinueAsync(byte[] clientResponse)
         {
             if(clientResponse == null){
-                throw new ArgumentNullException("clientResponse");
+                throw new ArgumentNullException(nameof(clientResponse));
             }
 
             /* RFC 2195 2. Challenge-Response Authentication Mechanism.
@@ -133,12 +146,16 @@ namespace LumiSoft.Net.AUTH
                 string[] user_hash = Encoding.UTF8.GetString(clientResponse).Split(' ');
                 if(user_hash.Length == 2 && !string.IsNullOrEmpty(user_hash[0])){
                     m_UserName = user_hash[0];
-                    AUTH_e_UserInfo result = OnGetUserInfo(user_hash[0]);
-                    if(result.UserExists){
-                        // hash = Hex(HmacMd5(hashKey,password))
-                        string hash = Net_Utils.ToHex(HmacMd5(m_Key,result.Password));
-                        if(hash == user_hash[1]){
-                            m_IsAuthenticated = true;
+
+                    if(this.GetUserInfoAsync!= null){
+                        AUTH_e_UserInfo eArgs = new AUTH_e_UserInfo(user_hash[0]);
+                        await GetUserInfoAsync(eArgs);
+                        if(eArgs.UserExists){
+                            // hash = Hex(HmacMd5(hashKey,password))
+                            string hash = Net_Utils.ToHex(HmacMd5(m_Key,eArgs.Password));
+                            if(hash == user_hash[1]){
+                                m_IsAuthenticated = true;
+                            }
                         }
                     }
                 }
@@ -155,11 +172,17 @@ namespace LumiSoft.Net.AUTH
         #region method HmacMd5
 
 		/// <summary>
-		/// Calculates keyed md5 hash from specifieed text and with specified hash key.
-		/// </summary>
-		/// <param name="hashKey">MD5 key.</param>
-		/// <param name="text">Text to hash.</param>
-		/// <returns>Returns MD5 hash.</returns>
+        /// Computes an HMAC-MD5 hash for the specified text using the specified key.
+        /// </summary>
+        /// <param name="hashKey">
+        /// The key used to compute the HMAC-MD5 hash.
+        /// </param>
+        /// <param name="text">
+        /// The text to hash.
+        /// </param>
+        /// <returns>
+        /// The computed HMAC-MD5 hash value.
+        /// </returns>
 		private byte[] HmacMd5(string hashKey,string text)
 		{
 			HMACMD5 kMd5 = new HMACMD5(Encoding.Default.GetBytes(text));
@@ -173,7 +196,7 @@ namespace LumiSoft.Net.AUTH
         #region Properties implementation
 
         /// <summary>
-        /// Gets if the authentication exchange has completed.
+        /// Gets a value indicating whether the authentication exchange has completed.
         /// </summary>
         public override bool IsCompleted
         {
@@ -181,7 +204,7 @@ namespace LumiSoft.Net.AUTH
         }
 
         /// <summary>
-        /// Gets if user has authenticated sucessfully.
+        /// Gets a value indicating whether the user has been authenticated successfully.
         /// </summary>
         public override bool IsAuthenticated
         {
@@ -189,7 +212,7 @@ namespace LumiSoft.Net.AUTH
         }
 
         /// <summary>
-        /// Returns always "CRAM-MD5".
+        /// Gets the SASL mechanism name.
         /// </summary>
         public override string Name
         {
@@ -197,15 +220,19 @@ namespace LumiSoft.Net.AUTH
         }
 
         /// <summary>
-        /// Gets if specified SASL mechanism is available only to SSL connection.
+        /// Gets a value indicating whether this SASL mechanism requires a secure connection.
         /// </summary>
-        public override bool RequireSSL
+        /// <remarks>
+        /// Authentication using this mechanism is permitted only when the session is
+        /// protected by TLS or another secure transport.
+        /// </remarks>
+        public override bool RequiresSecureConnection
         {
-            get{ return m_RequireSSL; }
+            get{ return m_RequiresSecureConnection; }
         }
 
         /// <summary>
-        /// Gets user login name.
+        /// Gets the name of the authenticated user.
         /// </summary>
         public override string UserName
         {
@@ -217,29 +244,14 @@ namespace LumiSoft.Net.AUTH
         #region Events implementation
 
         /// <summary>
-        /// Is called when authentication mechanism needs to get user info to complete atuhentication.
+        /// Occurs when the authentication mechanism requires user information in order
+        /// to validate the client's response.
         /// </summary>
-        public event EventHandler<AUTH_e_UserInfo>? GetUserInfo = null;
-
-        #region method OnGetUserInfo
-
-        /// <summary>
-        /// Raises <b>GetUserInfo</b> event.
-        /// </summary>
-        /// <param name="userName">User name.</param>
-        /// <returns>Returns specified user info.</returns>
-        private AUTH_e_UserInfo OnGetUserInfo(string userName)
-        {
-            AUTH_e_UserInfo retVal = new AUTH_e_UserInfo(userName);
-
-            if(this.GetUserInfo != null){
-                this.GetUserInfo(this,retVal);
-            }
-
-            return retVal;
-        }
-
-        #endregion
+        /// <remarks>
+        /// The event handler should populate the supplied
+        /// <see cref="AUTH_e_UserInfo"/> instance with the requested user information.
+        /// </remarks>
+        public event Func<AUTH_e_UserInfo,Task>? GetUserInfoAsync;
 
         #endregion
     }

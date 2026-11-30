@@ -7,20 +7,22 @@ namespace LumiSoft.Net.AUTH
     /// <summary>
     /// Implements "PLAIN" authenticaiton. Defined in RFC 4616.
     /// </summary>
-    public class AUTH_SASL_ServerMechanism_Plain : AUTH_SASL_ServerMechanism
+    public class AUTH_SASL_Server_Plain : AUTH_SASL_Server
     {
-        private bool   m_IsCompleted     = false;
-        private bool   m_IsAuthenticated = false;
-        private bool   m_RequireSSL      = false;
-        private string m_UserName        = "";
+        private bool   m_IsCompleted              = false;
+        private bool   m_IsAuthenticated          = false;
+        private bool   m_RequiresSecureConnection = false;
+        private string m_UserName                 = "";
 
         /// <summary>
-        /// Default constructor.
+        /// Initializes a new instance of the <see cref="AUTH_SASL_Server_Plain"/> class.
         /// </summary>
-        /// <param name="requireSSL">Specifies if this mechanism is available to SSL connections only.</param>
-        public AUTH_SASL_ServerMechanism_Plain(bool requireSSL)
+        /// <param name="requiresSecureConnection">
+        /// Specifies whether this mechanism is available only over a secure connection.
+        /// </param>
+        public AUTH_SASL_Server_Plain(bool requiresSecureConnection)
         {
-            m_RequireSSL = requireSSL;
+            m_RequiresSecureConnection = requiresSecureConnection;
         }
 
 
@@ -38,18 +40,25 @@ namespace LumiSoft.Net.AUTH
 
         #endregion
 
-        #region override method Continue
+        #region override method ContinueAsync
 
         /// <summary>
-        /// Continues authentication process.
+        /// Continues the authentication process asynchronously.
         /// </summary>
-        /// <param name="clientResponse">Client sent SASL response.</param>
-        /// <returns>Retunrns challenge response what must be sent to client or null if authentication has completed.</returns>
-        /// <exception cref="ArgumentNullException">Is raised when <b>clientResponse</b> is null reference.</exception>
-        public override byte[]? Continue(byte[] clientResponse)
+        /// <param name="clientResponse">
+        /// The SASL response received from the client.
+        /// </param>
+        /// <returns>
+        /// A task whose result contains the challenge that must be sent to the client,
+        /// or <see langword="null"/> if authentication has completed.
+        /// </returns>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="clientResponse"/> is <see langword="null"/>.
+        /// </exception>
+        public override async Task<byte[]?> ContinueAsync(byte[] clientResponse)
         {
             if(clientResponse == null){
-                throw new ArgumentNullException("clientResponse");
+                throw new ArgumentNullException(nameof(clientResponse));
             }
 
             /* RFC 4616.2. PLAIN SASL Mechanism.                
@@ -74,15 +83,21 @@ namespace LumiSoft.Net.AUTH
             */
 
             if(clientResponse.Length == 0){
-                return new byte[0];
+                return [];
             }
             // Parse response
             else{
                 string[] authzid_authcid_passwd = Encoding.UTF8.GetString(clientResponse).Split('\0');
                 if(authzid_authcid_passwd.Length == 3 && !string.IsNullOrEmpty(authzid_authcid_passwd[1])){  
                     m_UserName = authzid_authcid_passwd[1];
-                    AUTH_e_Authenticate result = OnAuthenticate(authzid_authcid_passwd[0],authzid_authcid_passwd[1],authzid_authcid_passwd[2]);
-                    m_IsAuthenticated = result.IsAuthenticated;
+
+                    if(this.AuthenticateAsync != null) { 
+                        AUTH_e_Authenticate eArgs = new AUTH_e_Authenticate(
+                            authzid_authcid_passwd[0],authzid_authcid_passwd[1],authzid_authcid_passwd[2]);
+                        await this.AuthenticateAsync(eArgs);
+
+                        m_IsAuthenticated = eArgs.IsAuthenticated;
+                    }
                 }
 
                 m_IsCompleted = true;
@@ -97,7 +112,7 @@ namespace LumiSoft.Net.AUTH
         #region Properties implementation
 
         /// <summary>
-        /// Gets if the authentication exchange has completed.
+        /// Gets a value indicating whether the authentication exchange has completed.
         /// </summary>
         public override bool IsCompleted
         {
@@ -105,7 +120,7 @@ namespace LumiSoft.Net.AUTH
         }
 
         /// <summary>
-        /// Gets if user has authenticated sucessfully.
+        /// Gets a value indicating whether the user has been authenticated successfully.
         /// </summary>
         public override bool IsAuthenticated
         {
@@ -113,7 +128,7 @@ namespace LumiSoft.Net.AUTH
         }
 
         /// <summary>
-        /// Returns always "PLAIN".
+        /// Gets the SASL mechanism name.
         /// </summary>
         public override string Name
         {
@@ -121,15 +136,19 @@ namespace LumiSoft.Net.AUTH
         }
 
         /// <summary>
-        /// Gets if specified SASL mechanism is available only to SSL connection.
+        /// Gets a value indicating whether this SASL mechanism requires a secure connection.
         /// </summary>
-        public override bool RequireSSL
+        /// <remarks>
+        /// Authentication using this mechanism is permitted only when the session is
+        /// protected by TLS or another secure transport.
+        /// </remarks>
+        public override bool RequiresSecureConnection
         {
-            get{ return m_RequireSSL; }
+            get{ return m_RequiresSecureConnection; }
         }
 
         /// <summary>
-        /// Gets user login name.
+        /// Gets the name of the authenticated user.
         /// </summary>
         public override string UserName
         {
@@ -137,35 +156,18 @@ namespace LumiSoft.Net.AUTH
         }
 
         #endregion
-
+        
         #region Events implementation
 
         /// <summary>
-        /// Is called when authentication mechanism needs to authenticate specified user.
+        /// Occurs when the authentication mechanism needs to validate the credentials
+        /// supplied by the client.
         /// </summary>
-        public event EventHandler<AUTH_e_Authenticate>? Authenticate;
-
-        #region method OnAuthenticate
-
-        /// <summary>
-        /// Raises <b>Authenticate</b> event.
-        /// </summary>
-        /// <param name="authorizationID">Authorization ID.</param>
-        /// <param name="userName">User name.</param>
-        /// <param name="password">Password.</param>
-        /// <returns>Returns authentication result.</returns>
-        private AUTH_e_Authenticate OnAuthenticate(string authorizationID,string userName,string password)
-        {
-            AUTH_e_Authenticate retVal = new AUTH_e_Authenticate(authorizationID,userName,password);
-
-            if(this.Authenticate != null){
-                this.Authenticate(this,retVal);
-            }
-
-            return retVal;
-        }
-
-        #endregion
+        /// <remarks>
+        /// The event handler should set the authentication result in the provided
+        /// <see cref="AUTH_e_Authenticate"/> instance.
+        /// </remarks>
+        public event Func<AUTH_e_Authenticate,Task>? AuthenticateAsync;
 
         #endregion
     }

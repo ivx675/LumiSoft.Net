@@ -7,14 +7,19 @@ using System.Security.Cryptography;
 namespace LumiSoft.Net.AUTH
 {
     /// <summary>
-    /// Implements NTLM authentication.
+    /// Implements the SASL "NTLM" authentication mechanism.
     /// </summary>
+    /// <remarks>
+    /// NTLM is retained primarily for compatibility with legacy systems.
+    /// Modern deployments should prefer stronger authentication mechanisms when
+    /// available.
+    /// </remarks>
     public class AUTH_SASL_Client_Ntlm : AUTH_SASL_Client
     {
         #region class MessageType1
 
         /// <summary>
-        /// This class represents NTLM type 1 message.
+        /// Represents an NTLM Type 1 negotiation message.
         /// </summary>
         private class MessageType1
         {
@@ -22,18 +27,21 @@ namespace LumiSoft.Net.AUTH
             private string m_Host;
 
             /// <summary>
-            /// Default constructor.
+            /// Initializes a new instance of the <see cref="MessageType1"/> class.
             /// </summary>
-            /// <param name="domain">Domain name.</param>
-            /// <param name="host">Host name.</param>
-            /// <exception cref="ArgumentNullException">Is raised when <b>domain</b> or <b>host</b> is null reference.</exception>
+            /// <param name="domain">The Windows domain name.</param>
+            /// <param name="host">The client host name.</param>
+            /// <exception cref="ArgumentNullException">
+            /// Thrown when <paramref name="domain"/> or <paramref name="host"/>
+            /// is <see langword="null"/>.
+            /// </exception>
             public MessageType1(string domain,string host)
             {
                 if(domain == null){
-                    throw new ArgumentNullException("domain");
+                    throw new ArgumentNullException(nameof(domain));
                 }
                 if(host == null){
-                    throw new ArgumentNullException("host");
+                    throw new ArgumentNullException(nameof(host));
                 }
 
                 m_Domain = domain;
@@ -44,9 +52,11 @@ namespace LumiSoft.Net.AUTH
             #region method ToByte
 
             /// <summary>
-            /// Converts this to binary NTML type 1 message.
+            /// Converts this instance to a binary NTLM Type 1 message.
             /// </summary>
-            /// <returns>Returns this as binary NTML type 1 message.</returns>
+            /// <returns>
+            /// A binary NTLM Type 1 message.
+            /// </returns>
             public byte[] ToByte()
             {
                 /*
@@ -159,25 +169,25 @@ namespace LumiSoft.Net.AUTH
         #region class MessageType2
 
         /// <summary>
-        /// This class represents NTLM type 2 message.
+        /// Represents an NTLM Type 2 challenge message.
         /// </summary>
         private class MessageType2
         {
             private byte[] m_Nonce;
 
             /// <summary>
-            /// Default constructor.
+            /// Initializes a new instance of the <see cref="MessageType2"/> class.
             /// </summary>
-            /// <param name="nonce">NTLM 8 byte nonce.</param>
-            /// <exception cref="ArgumentNullException">Is raised when <b>nonce</b> is null reference.</exception>
-            /// <exception cref="ArgumentException">Is raised when any of the arguments has invalid value.</exception>
+            /// <param name="nonce">
+            /// The 8-byte NTLM challenge nonce.
+            /// </param>
             public MessageType2(byte[] nonce)
             {
                 if(nonce == null){
-                    throw new ArgumentNullException("nonce");
+                    throw new ArgumentNullException(nameof(nonce));
                 }
                 if(nonce.Length != 8){
-                    throw new ArgumentException("Argument 'nonce' value must be 8 bytes value.","nonce");
+                    throw new ArgumentException("Argument 'nonce' value must be 8 bytes value.",nameof(nonce));
                 }
 
                 m_Nonce = nonce;
@@ -187,15 +197,18 @@ namespace LumiSoft.Net.AUTH
             #region static method Parse
 
             /// <summary>
-            /// Parses NTLM type 2 message.
+            /// Parses an NTLM Type 2 challenge message.
             /// </summary>
-            /// <param name="data">NTLM type 2 message.</param>
-            /// <returns>Returns parsed NTLM type 2 message.</returns>
-            /// <exception cref="ArgumentNullException">Is raised when <b>data</b> is null reference.</exception>
+            /// <param name="data">
+            /// The binary NTLM Type 2 message.
+            /// </param>
+            /// <returns>
+            /// The parsed NTLM Type 2 message.
+            /// </returns>
             public static MessageType2 Parse(byte[] data)
             {
                 if(data == null){
-                    throw new ArgumentNullException("data");
+                    throw new ArgumentNullException(nameof(data));
                 }
 
                 /*
@@ -248,7 +261,7 @@ namespace LumiSoft.Net.AUTH
             #region Properties implementation
 
             /// <summary>
-            /// Gets nonce.
+            /// Gets the server challenge nonce.
             /// </summary>
             public byte[] Nonce
             {
@@ -263,7 +276,7 @@ namespace LumiSoft.Net.AUTH
         #region class MessageType3
 
         /// <summary>
-        /// This class represents NTLM type 3 message.
+        /// Represents an NTLM Type 3 authentication message.
         /// </summary>
         private class MessageType3
         {
@@ -274,7 +287,7 @@ namespace LumiSoft.Net.AUTH
             private byte[] m_NT;
 
             /// <summary>
-            /// Default constructor.
+            /// Initializes a new instance of the <see cref="MessageType3"/> class.
             /// </summary>
             /// <param name="domain">Domain name.</param>
             /// <param name="user">User name.</param>
@@ -285,19 +298,19 @@ namespace LumiSoft.Net.AUTH
             public MessageType3(string domain,string user,string host,byte[] lm,byte[] nt)
             {
                 if(domain == null){
-                    throw new ArgumentNullException("domain");
+                    throw new ArgumentNullException(nameof(domain));
                 }
                 if(user == null){
-                    throw new ArgumentNullException("user");
+                    throw new ArgumentNullException(nameof(user));
                 }
                 if(host == null){
-                    throw new ArgumentNullException("host");
+                    throw new ArgumentNullException(nameof(host));
                 }
                 if(lm == null){
-                    throw new ArgumentNullException("lm");
+                    throw new ArgumentNullException(nameof(lm));
                 }
                 if(nt == null){
-                    throw new ArgumentNullException("nt");
+                    throw new ArgumentNullException(nameof(nt));
                 }
 
                 m_Domain = domain;
@@ -311,9 +324,11 @@ namespace LumiSoft.Net.AUTH
             #region method ToByte
 
             /// <summary>
-            /// Converts this to binary NTML type 3 message.
+            /// Converts this instance to a binary NTLM Type 3 message.
             /// </summary>
-            /// <returns>Returns this as binary NTML type 3 message.</returns>
+            /// <returns>
+            /// A binary NTLM Type 3 message.
+            /// </returns>
             public byte[] ToByte()
             {
                 /*
@@ -515,26 +530,32 @@ namespace LumiSoft.Net.AUTH
         #region class NTLM_Utils
 
         /// <summary>
-        /// This class provides NTLM related utility methods.
+        /// Provides NTLM-related utility methods.
         /// </summary>
         private class NTLM_Utils
         {
             #region static method CalculateLM
 
             /// <summary>
-            /// Calculates NTLM NT response.
+            /// Calculates the NTLM LM response.
             /// </summary>
-            /// <param name="nonce">Server nonce.</param>
-            /// <param name="password">Password.</param>
-            /// <returns>Returns NTLM NT response.</returns>
+            /// <param name="nonce">
+            /// The server challenge nonce.
+            /// </param>
+            /// <param name="password">
+            /// The user's password.
+            /// </param>
+            /// <returns>
+            /// The NTLM LM response.
+            /// </returns>
             /// <exception cref="ArgumentNullException">Is raised when <b>nonce</b> or <b>password</b> is null reference.</exception>
             public static byte[] CalculateLM(byte[] nonce,string password)
             {
                 if(nonce == null){
-                    throw new ArgumentNullException("nonce");
+                    throw new ArgumentNullException(nameof(nonce));
                 }
                 if(password == null){
-                    throw new ArgumentNullException("password");
+                    throw new ArgumentNullException(nameof(password));
                 }
 
                 byte[] lmBuffer     = new byte[21];
@@ -573,19 +594,25 @@ namespace LumiSoft.Net.AUTH
             #region static method CalculateNT
 
             /// <summary>
-            /// Calculates NTLM LM response.
+            /// Calculates the NTLM NT response.
             /// </summary>
-            /// <param name="nonce">Server nonce.</param>
-            /// <param name="password">Password.</param>
-            /// <returns>Returns NTLM LM response.</returns>
+            /// <param name="nonce">
+            /// The server challenge nonce.
+            /// </param>
+            /// <param name="password">
+            /// The user's password.
+            /// </param>
+            /// <returns>
+            /// The NTLM NT response.
+            /// </returns>
             /// <exception cref="ArgumentNullException">Is raised when <b>nonce</b> or <b>password</b> is null reference.</exception>
             public static byte[] CalculateNT(byte[] nonce,string password)
             {
                 if(nonce == null){
-                    throw new ArgumentNullException("nonce");
+                    throw new ArgumentNullException(nameof(nonce));
                 }
                 if(password == null){
-                    throw new ArgumentNullException("password");
+                    throw new ArgumentNullException(nameof(password));
                 }
 
                 
@@ -674,22 +701,33 @@ namespace LumiSoft.Net.AUTH
         private string m_Password;
 
         /// <summary>
-        /// Default constructor.
+        /// Initializes a new instance of the <see cref="AUTH_SASL_Client_Ntlm"/> class.
         /// </summary>
-        /// <param name="domain">Domain name.</param>
-        /// <param name="userName">User login name.</param>
-        /// <param name="password">Password.</param>
-        /// <exception cref="ArgumentNullException">Is raised when <b>domain</b>,<b>userName</b> or <b>passowrd</b> is null reference.</exception>
+        /// <param name="domain">
+        /// The Windows domain name.
+        /// </param>
+        /// <param name="userName">
+        /// The user name.
+        /// </param>
+        /// <param name="password">
+        /// The user's password.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="domain"/>,
+        /// <paramref name="userName"/>, or
+        /// <paramref name="password"/> is
+        /// <see langword="null"/>.
+        /// </exception>
         public AUTH_SASL_Client_Ntlm(string domain,string userName,string password)
         {
             if(domain == null){
-                throw new ArgumentNullException("domain");
+                throw new ArgumentNullException(nameof(domain));
             }
             if(userName == null){
-                throw new ArgumentNullException("userName");
+                throw new ArgumentNullException(nameof(userName));
             }
             if(password == null){
-                throw new ArgumentNullException("password");
+                throw new ArgumentNullException(nameof(password));
             }
 
             m_Domain   = domain;
@@ -698,15 +736,25 @@ namespace LumiSoft.Net.AUTH
         }
 
 
-        #region method Continue
+        #region method ContinueAsync
 
         /// <summary>
-        /// Continues authentication process.
+        /// Continues the authentication process asynchronously.
         /// </summary>
-        /// <param name="serverResponse">Server sent SASL response.</param>
-        /// <returns>Returns challenge request what must be sent to server.</returns>
-        /// <exception cref="InvalidOperationException">Is raised when this method is called when authentication is completed.</exception>
-        public override byte[] Continue(byte[]? serverResponse)
+        /// <param name="serverResponse">
+        /// The SASL challenge received from the server.
+        /// </param>
+        /// <returns>
+        /// A task whose result contains the response that must be sent to the server.
+        /// </returns>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="serverResponse"/> is required by the current
+        /// authentication state and is <see langword="null"/>.
+        /// </exception>
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when authentication has already completed.
+        /// </exception>
+        public override Task<byte[]> ContinueAsync(byte[]? serverResponse)
         {            
             if(m_IsCompleted){
                 throw new InvalidOperationException("Authentication is completed.");
@@ -725,7 +773,7 @@ namespace LumiSoft.Net.AUTH
             if(m_State == 0){
                 m_State++;
 
-                return new MessageType1(m_Domain,Environment.MachineName).ToByte();
+                return Task.FromResult(new MessageType1(m_Domain,Environment.MachineName).ToByte());
             }
             else if(m_State == 1){
                 if(serverResponse == null){
@@ -736,13 +784,13 @@ namespace LumiSoft.Net.AUTH
 
                 byte[] nonce = MessageType2.Parse(serverResponse).Nonce;
 
-                return new MessageType3(
+                return Task.FromResult(new MessageType3(
                     m_Domain,
                     m_UserName,
                     Environment.MachineName,
                     NTLM_Utils.CalculateLM(nonce,m_Password),
                     NTLM_Utils.CalculateNT(nonce,m_Password)
-                ).ToByte();
+                ).ToByte());
             }
             else{
                 throw new InvalidOperationException("Authentication is completed.");
@@ -755,7 +803,7 @@ namespace LumiSoft.Net.AUTH
         #region Properties implementation
 
         /// <summary>
-        /// Gets if the authentication exchange has completed.
+        /// Gets a value indicating whether the authentication exchange has completed.
         /// </summary>
         public override bool IsCompleted
         {
@@ -763,7 +811,7 @@ namespace LumiSoft.Net.AUTH
         }
 
         /// <summary>
-        /// Returns always "NTLM".
+        /// Gets the SASL mechanism name.
         /// </summary>
         public override string Name
         {
@@ -771,7 +819,7 @@ namespace LumiSoft.Net.AUTH
         }
 
         /// <summary>
-        /// Gets user login name.
+        /// Gets the authentication identity used by this mechanism.
         /// </summary>
         public override string UserName
         {
@@ -779,8 +827,12 @@ namespace LumiSoft.Net.AUTH
         }
 
         /// <summary>
-        /// Gets if the authentication method supports SASL client "inital response".
+        /// Gets a value indicating whether the mechanism supports an initial client response.
         /// </summary>
+        /// <remarks>
+        /// NTLM sends the Type 1 negotiation message as part of the initial
+        /// authentication request.
+        /// </remarks>
         public override bool SupportsInitialResponse
         {
             get{ return true; }

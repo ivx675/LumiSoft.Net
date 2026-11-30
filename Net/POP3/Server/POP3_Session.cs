@@ -17,19 +17,19 @@ namespace LumiSoft.Net.POP3.Server
     /// </summary>
     public class POP3_Session : TCP_ServerSession
     {
-        private Dictionary<string,AUTH_SASL_ServerMechanism>  m_pAuthentications;
-        private bool                                          m_SessionRejected  = false;
-        private int                                           m_BadCommands      = 0;
-        private string?                                       m_UserName         = null;
-        private GenericIdentity?                              m_pUser            = null;
-        private List<POP3_ServerMessage>                      m_pMessages;
+        private Dictionary<string,AUTH_SASL_Server>  m_pAuthentications;
+        private bool                                 m_SessionRejected  = false;
+        private int                                  m_BadCommands      = 0;
+        private string?                              m_UserName         = null;
+        private GenericIdentity?                     m_pUser            = null;
+        private List<POP3_ServerMessage>             m_pMessages;
 
         /// <summary>
         /// Default constructor.
         /// </summary>
         public POP3_Session()
         {
-            m_pAuthentications = new Dictionary<string,AUTH_SASL_ServerMechanism>(StringComparer.OrdinalIgnoreCase);
+            m_pAuthentications = new Dictionary<string,AUTH_SASL_Server>(StringComparer.OrdinalIgnoreCase);
             m_pMessages = new List<POP3_ServerMessage>();
         }
 
@@ -513,8 +513,8 @@ namespace LumiSoft.Net.POP3.Server
             if(string.IsNullOrEmpty(mechanism)){
                 StringBuilder resp = new StringBuilder();
                 resp.Append("+OK\r\n");
-                foreach(AUTH_SASL_ServerMechanism authMechanism in m_pAuthentications.Values){
-                    if(!authMechanism.RequireSSL || (authMechanism.RequireSSL && this.IsSecureConnection)){
+                foreach(AUTH_SASL_Server authMechanism in m_pAuthentications.Values){
+                    if(!authMechanism.RequiresSecureConnection || (authMechanism.RequiresSecureConnection && this.IsSecureConnection)){
                         resp.Append(authMechanism.Name + "\r\n");
                     }                    
                 }
@@ -527,7 +527,7 @@ namespace LumiSoft.Net.POP3.Server
                 return;
             }
 
-            AUTH_SASL_ServerMechanism? auth = null;
+            AUTH_SASL_Server? auth = null;
             if(!m_pAuthentications.TryGetValue(mechanism,out auth)){
                 string text = "Unrecognized authentication type.";
                 await SendResponseAsync(new POP3_ServerResponse("-ERR",null,text));
@@ -535,7 +535,7 @@ namespace LumiSoft.Net.POP3.Server
                 return;
             }
 
-            if(auth.RequireSSL && !this.IsSecureConnection){
+            if(auth.RequiresSecureConnection && !this.IsSecureConnection){
                 string text = "Encryption required for requested authentication mechanism.";
                 await SendResponseAsync(new POP3_ServerResponse("-ERR",null,text));
 
@@ -545,7 +545,7 @@ namespace LumiSoft.Net.POP3.Server
             byte[] clientResponse = [];
             auth.Reset();
             while(true){
-                byte[]? serverResponse = auth.Continue(clientResponse);
+                byte[]? serverResponse = await auth.ContinueAsync(clientResponse);
                 // Authentication completed.
                 if(auth.IsCompleted){
                     if(auth.IsAuthenticated){
@@ -1306,8 +1306,8 @@ namespace LumiSoft.Net.POP3.Server
 			capaResponse.Append("TOP\r\n");
 
             StringBuilder sasl = new StringBuilder();
-            foreach(AUTH_SASL_ServerMechanism authMechanism in this.Authentications.Values){
-                if(!authMechanism.RequireSSL || (authMechanism.RequireSSL && this.IsSecureConnection)){
+            foreach(AUTH_SASL_Server authMechanism in this.Authentications.Values){
+                if(!authMechanism.RequiresSecureConnection || (authMechanism.RequiresSecureConnection && this.IsSecureConnection)){
                     sasl.Append(authMechanism.Name + " ");
                 }
             }
@@ -1510,14 +1510,14 @@ namespace LumiSoft.Net.POP3.Server
         /// <summary>
         /// Gets the collection of supported SASL authentication mechanisms for
         /// this POP3 server. The returned dictionary maps mechanism names to
-        /// their corresponding <see cref="AUTH_SASL_ServerMechanism"/> instances.
+        /// their corresponding <see cref="AUTH_SASL_Server"/> instances.
         /// Applications may add or remove mechanisms from this collection to
         /// customize the server's available authentication methods.
         /// </summary>
         /// <exception cref="ObjectDisposedException">
         /// Thrown if this object has been disposed and the property is accessed.
         /// </exception>
-        public Dictionary<string,AUTH_SASL_ServerMechanism> Authentications
+        public Dictionary<string,AUTH_SASL_Server> Authentications
         {
             get{
                 if(this.IsDisposed){

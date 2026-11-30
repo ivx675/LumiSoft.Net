@@ -5,8 +5,12 @@ using System.Text;
 namespace LumiSoft.Net.AUTH
 {
     /// <summary>
-    /// Implements "DIGEST-MD5" authenticaiton.
+    /// Implements the SASL "DIGEST-MD5" authentication mechanism as defined in RFC 2831.
     /// </summary>
+    /// <remarks>
+    /// DIGEST-MD5 uses a challenge-response exchange and avoids transmitting the
+    /// password in clear text.
+    /// </remarks>
     public class AUTH_SASL_Client_DigestMd5 : AUTH_SASL_Client
     {
         private bool                          m_IsCompleted = false;
@@ -18,36 +22,51 @@ namespace LumiSoft.Net.AUTH
         private AUTH_SASL_DigestMD5_Response? m_pResponse   = null;
 
         /// <summary>
-        /// Default constructor.
+        /// Initializes a new instance of the <see cref="AUTH_SASL_Client_DigestMd5"/> class.
         /// </summary>
-        /// <param name="protocol">Protocol name. For example: SMTP.</param>
-        /// <param name="server">Remote server name or IP address.</param>
-        /// <param name="userName">User login name.</param>
-        /// <param name="password">User password.</param>
-        /// <exception cref="ArgumentNullException">Is raised when <b>protocol</b>,<b>server</b>,<b>userName</b> or <b>password</b> is null reference.</exception>
-        /// <exception cref="ArgumentException">Is raised when any of the arguments has invalid value.</exception>
+        /// <param name="protocol">
+        /// The application protocol name, for example "SMTP", "IMAP", or "POP3".
+        /// </param>
+        /// <param name="server">
+        /// The remote server host name or IP address.
+        /// </param>
+        /// <param name="userName">
+        /// The authentication identity.
+        /// </param>
+        /// <param name="password">
+        /// The user's password.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="protocol"/>, <paramref name="server"/>,
+        /// <paramref name="userName"/>, or <paramref name="password"/> is
+        /// <see langword="null"/>.
+        /// </exception>
+        /// <exception cref="ArgumentException">
+        /// Thrown when <paramref name="protocol"/>, <paramref name="server"/>,
+        /// or <paramref name="userName"/> is empty.
+        /// </exception>
         public AUTH_SASL_Client_DigestMd5(string protocol,string server,string userName,string password)
         {
             if(protocol == null){
-                throw new ArgumentNullException("protocol");
+                throw new ArgumentNullException(nameof(protocol));
             }
             if(protocol == string.Empty){
-                throw new ArgumentException("Argument 'protocol' value must be specified.","userName");
+                throw new ArgumentException("Argument 'protocol' value must be specified.",nameof(protocol));
             }
             if(server == null){
-                throw new ArgumentNullException("protocol");
+                throw new ArgumentNullException(nameof(server));
             }
             if(server == string.Empty){
-                throw new ArgumentException("Argument 'server' value must be specified.","userName");
+                throw new ArgumentException("Argument 'server' value must be specified.",nameof(server));
             }
             if(userName == null){
-                throw new ArgumentNullException("userName");
+                throw new ArgumentNullException(nameof(userName));
             }
             if(userName == string.Empty){
-                throw new ArgumentException("Argument 'username' value must be specified.","userName");
+                throw new ArgumentException("Argument 'username' value must be specified.",nameof(userName));
             }
             if(password == null){
-                throw new ArgumentNullException("password");
+                throw new ArgumentNullException(nameof(password));
             }
 
             m_Protocol   = protocol;
@@ -57,19 +76,27 @@ namespace LumiSoft.Net.AUTH
         }
 
 
-        #region method Continue
+        #region method ContinueAsync
 
         /// <summary>
-        /// Continues authentication process.
+        /// Continues the authentication process asynchronously.
         /// </summary>
-        /// <param name="serverResponse">Server sent SASL response.</param>
-        /// <returns>Returns challenge request what must be sent to server.</returns>
-        /// <exception cref="ArgumentNullException">Is raised when <b>serverResponse</b> is null reference.</exception>
-        /// <exception cref="InvalidOperationException">Is raised when this method is called when authentication is completed.</exception>
-        public override byte[] Continue(byte[]? serverResponse)
+        /// <param name="serverResponse">
+        /// The SASL challenge received from the server.
+        /// </param>
+        /// <returns>
+        /// A task whose result contains the response that must be sent to the server.
+        /// </returns>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="serverResponse"/> is <see langword="null"/>.
+        /// </exception>
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when authentication has already completed.
+        /// </exception>
+        public override Task<byte[]> ContinueAsync(byte[]? serverResponse)
         {
             if(serverResponse == null){
-                throw new ArgumentNullException("serverResponse");
+                throw new ArgumentNullException(nameof(serverResponse));
             }
             if(m_IsCompleted){
                 throw new InvalidOperationException("Authentication is completed.");
@@ -109,7 +136,7 @@ namespace LumiSoft.Net.AUTH
                     m_Protocol + "/" + m_ServerName
                 );
 
-                return Encoding.UTF8.GetBytes(m_pResponse.ToResponse());
+                return Task.FromResult(Encoding.UTF8.GetBytes(m_pResponse.ToResponse()));
             }
             else if(m_State == 1){
                 m_State++;
@@ -117,10 +144,10 @@ namespace LumiSoft.Net.AUTH
 
                 // Server server 'rspauth' value mismatch with local 'rspauth' value. Abort auth.
                 if(!string.Equals(Encoding.UTF8.GetString(serverResponse),m_pResponse?.ToRspauthResponse(m_UserName,m_Password),StringComparison.InvariantCultureIgnoreCase)){
-                    return new byte[]{(byte)'='};
+                    return Task.FromResult(new byte[]{(byte)'='});
                 }
                 else{
-                    return new byte[0];
+                    return Task.FromResult(new byte[0]);
                 }                
             }
             else{
@@ -134,7 +161,7 @@ namespace LumiSoft.Net.AUTH
         #region Properties implementation
 
         /// <summary>
-        /// Gets if the authentication exchange has completed.
+        /// Gets a value indicating whether the authentication exchange has completed.
         /// </summary>
         public override bool IsCompleted
         {
@@ -142,7 +169,7 @@ namespace LumiSoft.Net.AUTH
         }
 
         /// <summary>
-        /// Returns always "DIGEST-MD5".
+        /// Gets the SASL mechanism name.
         /// </summary>
         public override string Name
         {
@@ -150,7 +177,7 @@ namespace LumiSoft.Net.AUTH
         }
 
         /// <summary>
-        /// Gets user login name.
+        /// Gets the authentication identity used by this mechanism.
         /// </summary>
         public override string UserName
         {

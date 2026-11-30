@@ -947,7 +947,8 @@ namespace LumiSoft.Net.IMAP.Client
 
             string authCommand;
             if(sasl.SupportsInitialResponse && SupportsCapability("SASL-IR")){
-                authCommand = (m_CommandIndex++).ToString("d5") + " AUTHENTICATE " + sasl.Name + " " + Convert.ToBase64String(sasl.Continue(null)) + "\r\n";
+                string initialResponse = Convert.ToBase64String(await sasl.ContinueAsync(null));
+                authCommand = (m_CommandIndex++).ToString("d5") + " AUTHENTICATE " + sasl.Name + " " + initialResponse + "\r\n";
             }
             else{
                 authCommand = (m_CommandIndex++).ToString("d5") + " AUTHENTICATE " + sasl.Name + "\r\n";
@@ -974,7 +975,7 @@ namespace LumiSoft.Net.IMAP.Client
                     // + base64Data, we need to decode it and pass to SASL auth mechanism.
 
                     // Pass server response to SASL authentication.
-                    byte[] saslResponse = sasl.Continue(Convert.FromBase64String(serverResponse.ResponseText.Trim()));
+                    byte[] saslResponse = await sasl.ContinueAsync(Convert.FromBase64String(serverResponse.ResponseText.Trim()));
                     
                     string clientResponse;
                     // SASL auth requested canel. Cancel reply is not encoded single token '='.
