@@ -417,240 +417,267 @@ namespace LumiSoft.Net.IO
 
         #endregion
 
-        #region method ReadPeriodTerminated
-
-        /// <summary>
-        /// Reads a period‑terminated data block from the underlying stream synchronously.  
-        /// This method is a blocking wrapper around  
-        /// <see cref="ReadPeriodTerminatedAsync(Stream, long, int, SizeExceededAction, CancellationToken)"/>  
-        /// and behaves identically, except that it executes synchronously.
-        /// </summary>
-        /// <param name="stream">
-        /// The destination stream where the decoded data block will be written.  
-        /// Lines beginning with a dot (<c>.</c>) have the leading dot removed according  
-        /// to SMTP/POP3 dot‑stuffing rules.
-        /// </param>
-        /// <param name="maxCount">
-        /// The maximum number of data bytes allowed to be written to <paramref name="stream"/>.  
-        /// Must be greater than or equal to <c>8000</c>.  
-        /// If the accumulated data exceeds this limit and <paramref name="exceededAction"/> is  
-        /// <see cref="SizeExceededAction.ThrowException"/>, a <see cref="DataSizeExceededException"/> is thrown.
-        /// </param>
-        /// <param name="maxLineSize">
-        /// The maximum allowed size of a single line (including CRLF).  
-        /// Must be at least <c>64</c>.  
-        /// This value determines the size of the temporary line buffer used during reading.
-        /// </param>
-        /// <param name="exceededAction">
-        /// Specifies how the method behaves when the data block exceeds <paramref name="maxCount"/>.  
-        /// If set to <see cref="SizeExceededAction.ThrowException"/>, a  
-        /// <see cref="DataSizeExceededException"/> is thrown.  
-        /// Otherwise, excess data is ignored and the method continues reading until the terminating dot line.
-        /// </param>
-        /// <returns>
-        /// The total number of bytes written to <paramref name="stream"/>.  
-        /// This count includes CRLF terminators exactly as they appear in the incoming  
-        /// period‑terminated data block, and excludes only the dot removed during dot‑stuffing.
-        /// </returns>
-        /// <exception cref="ObjectDisposedException">
-        /// Thrown if this <see cref="SmartStream"/> instance has been disposed.
-        /// </exception>
-        /// <exception cref="ArgumentNullException">
-        /// Thrown if <paramref name="stream"/> is <c>null</c>.
-        /// </exception>
-        /// <exception cref="ArgumentException">
-        /// Thrown if <paramref name="maxCount"/> is less than <c>0</c>  
-        /// or <paramref name="maxLineSize"/> is less than <c>64</c>.
-        /// </exception>
-        /// <exception cref="IncompleteDataException">
-        /// Thrown if the underlying stream ends before a period‑terminated block is completed.
-        /// </exception>
-        ///
-        public int ReadPeriodTerminated(Stream stream,long maxCount,int maxLineSize,SizeExceededAction exceededAction)
-        {
-            if(m_IsDisposed){
-                throw new ObjectDisposedException(this.GetType().Name);
-            }
-            if(stream == null){
-                throw new ArgumentNullException("stream");
-            }
-            if(maxCount < 8000){
-                throw new ArgumentException("Argument 'maxCount' must be >= 8000.");
-            }
-            if(maxLineSize < 64){
-                throw new ArgumentException("Argument 'maxLineSize' must be >= 64.");
-            }
-
-            using var cts = new CancellationTokenSource(m_Timeout);
-
-            return ReadPeriodTerminatedAsync(stream,maxCount,maxLineSize,exceededAction,cts.Token).GetAwaiter().GetResult();
-        }
-
-        #endregion
-
         #region method ReadPeriodTerminatedAsync
-
+        
         /// <summary>
-        /// Reads a period‑terminated multi‑line data block from the underlying stream.
-        /// This method is used by both SMTP (<c>DATA</c>) and POP3 multi‑line responses.
-        /// Lines are read using <see cref="ReadLineAsync(Memory{byte}, SizeExceededAction, CancellationToken)"/>,
-        /// dot‑stuffing is removed, and accepted lines are written into <paramref name="storeStream"/>.
-        /// The block ends when a line containing only a single dot (<c>.</c>) is received.
+        /// Reads a CRLF-period-CRLF terminated data block from the underlying stream,
+        /// removes SMTP/POP3 dot-stuffing, and writes the decoded content to the
+        /// specified storage stream.
         /// </summary>
-        /// <remarks>
-        /// <para>
-        /// The method enforces both per‑line and total‑message size limits. When a line exceeds
-        /// <paramref name="maxLineSize"/>, <see cref="ReadLineAsync"/> consumes the entire overlong line
-        /// and then throws <see cref="LineSizeExceededException"/>. If <paramref name="exceededAction"/>
-        /// is <see cref="SizeExceededAction.JunkAndThrowException"/>, the exception is caught and the
-        /// method continues reading subsequent lines until the terminating dot is reached. No further
-        /// data is written to <paramref name="storeStream"/> once a line‑size violation has occurred.
-        /// After the terminating dot, the method throws <see cref="LineSizeExceededException"/> to
-        /// signal that the block was invalid.
-        /// </para>
-        ///
-        /// <para>
-        /// When the accumulated message size exceeds <paramref name="maxCount"/>, the method enters
-        /// a similar junk mode: excess data is ignored, and the method continues reading until the
-        /// terminating dot. If <paramref name="exceededAction"/> is
-        /// <see cref="SizeExceededAction.ThrowException"/>, the method throws
-        /// <see cref="DataSizeExceededException"/> immediately when the overflow occurs. If
-        /// <paramref name="exceededAction"/> is <see cref="SizeExceededAction.JunkAndThrowException"/>,
-        /// the method continues reading until the terminating dot and then throws
-        /// <see cref="DataSizeExceededException"/>.
-        /// </para>
-        ///
-        /// <para>
-        /// Dot‑stuffing is automatically removed: lines beginning with a dot have the leading dot
-        /// stripped before being written to <paramref name="storeStream"/>, except for the terminating
-        /// dot line (<c>.</c>), which ends the block.
-        /// </para>
-        /// </remarks>
         /// <param name="storeStream">
-        /// Destination stream for accepted data. Lines rejected due to size violations are not written.
+        /// Destination stream where decoded data is written.
         /// </param>
         /// <param name="maxCount">
-        /// Maximum number of bytes allowed to be written to <paramref name="storeStream"/>.
-        /// Must be at least <c>8000</c>. When exceeded, the method either throws immediately or
-        /// continues in junk mode depending on <paramref name="exceededAction"/>.
-        /// </param>
-        /// <param name="maxLineSize">
-        /// Maximum allowed size of a single line (including CRLF). Must be at least <c>64</c>.
-        /// Overlong lines are fully consumed and discarded by <see cref="ReadLineAsync"/>.
+        /// Maximum number of bytes allowed to be stored. The behavior when this limit
+        /// is exceeded is controlled by <paramref name="exceededAction"/>.
         /// </param>
         /// <param name="exceededAction">
-        /// Determines how size violations are handled:
-        /// <list type="bullet">
-        /// <item>
-        /// <see cref="SizeExceededAction.ThrowException"/> — throw immediately when the violation occurs.
-        /// </item>
-        /// <item>
-        /// <see cref="SizeExceededAction.JunkAndThrowException"/> — junk offending data, continue reading
-        /// until the terminating dot, then throw.
-        /// </item>
-        /// </list>
+        /// Specifies how size limit violations are handled.
         /// </param>
         /// <param name="cancellationToken">
-        /// Optional cancellation token.
+        /// Token used to cancel the asynchronous operation.
         /// </param>
         /// <returns>
-        /// Total number of bytes written to <paramref name="storeStream"/> (after dot‑stuffing removal).
+        /// The total number of bytes written to <paramref name="storeStream"/> after
+        /// dot-stuffing removal.
         /// </returns>
-        /// <exception cref="ObjectDisposedException">
-        /// Thrown if the underlying <see cref="SmartStream"/> has been disposed.
-        /// </exception>
         /// <exception cref="ArgumentNullException">
-        /// Thrown if <paramref name="storeStream"/> is <c>null</c>.
-        /// </exception>
-        /// <exception cref="ArgumentException">
-        /// Thrown if <paramref name="maxCount"/> is less than <c>8000</c> or
-        /// <paramref name="maxLineSize"/> is less than <c>64</c>.
-        /// </exception>
-        /// <exception cref="IncompleteDataException">
-        /// Thrown if the underlying stream ends before a period‑terminated block is completed.
-        /// </exception>
-        /// <exception cref="LineSizeExceededException">
-        /// Thrown immediately (for <see cref="SizeExceededAction.ThrowException"/>) or after the
-        /// terminating dot (for <see cref="SizeExceededAction.JunkAndThrowException"/>) if any line
-        /// exceeded <paramref name="maxLineSize"/>.
+        /// <paramref name="storeStream"/> is null.
         /// </exception>
         /// <exception cref="DataSizeExceededException">
-        /// Thrown immediately (for <see cref="SizeExceededAction.ThrowException"/>) or after the
-        /// terminating dot (for <see cref="SizeExceededAction.JunkAndThrowException"/>) if the total
-        /// message size exceeded <paramref name="maxCount"/>.
+        /// The received data exceeds <paramref name="maxCount"/> and
+        /// <paramref name="exceededAction"/> requires an exception.
         /// </exception>
-        public async ValueTask<int> ReadPeriodTerminatedAsync(Stream storeStream,long maxCount,int maxLineSize,SizeExceededAction exceededAction,CancellationToken cancellationToken = default)
+        /// <exception cref="IncompleteDataException">
+        /// The stream ended before a terminating CRLF-period-CRLF sequence was found.
+        /// </exception>
+        /// <remarks>
+        /// The terminator sequence itself is not written to the destination stream.
+        /// Dot-stuffed lines are automatically unstuffed according to SMTP/POP3
+        /// transparency rules. An empty message represented by ".&lt;CRLF&gt;" at the
+        /// start of the data block is recognized as a valid terminator.
+        /// </remarks>
+        public async ValueTask<long> ReadPeriodTerminatedAsync(Stream storeStream,long maxCount,SizeExceededAction exceededAction,CancellationToken cancellationToken = default)
         {
             if(m_IsDisposed){
                 throw new ObjectDisposedException(this.GetType().Name);
             }
             ArgumentNullException.ThrowIfNull(storeStream);
-            if(maxCount < 8000){
-                throw new ArgumentException("Argument 'maxCount' must be >= 8000.");
-            }
-            if(maxLineSize < 64){
-                throw new ArgumentException("Argument 'maxLineSize' must be >= 64.");
-            }
 
-            Memory<byte> buffer              = new Memory<byte>(new byte[maxLineSize]);
-            bool         maxCountExceeded    = false;
-            bool         maxLineSizeExceeded = false;
-            int          bytesStored         = 0;
-            while(true){
-                ReadLineResult result;
-                try{
-                    result = await ReadLineAsync(buffer,exceededAction,cancellationToken).ConfigureAwait(false);
-                }
-                catch(LineSizeExceededException){
-                    maxLineSizeExceeded = true;
-                    if(exceededAction == SizeExceededAction.JunkAndThrowException){
-                        continue;
-                    }
-                    else{
-                        throw;
-                    }
-                }
-                
-                Span<byte> bufferSpan  = buffer.Span;
-                // We reached end of stream, no more data.
-                if(result.BytesInBuffer == 0){
+            long bytesStored = 0;
+            bool maxExceeded = false;
+
+            // Ensure initial data is loaded so we can check if stream starts directly with "."
+            if(this.BytesInReadBuffer == 0){
+                int initialRead = await m_pStream.ReadAsync(m_pReadBuffer,cancellationToken).ConfigureAwait(false);
+                if(initialRead == 0){
                     throw new IncompleteDataException("Data is not period-terminated.");
                 }
-                // We have period terminator.
-                else if(result.LineBytesInBuffer == 1 && bufferSpan[0] == '.'){
-                    if(maxLineSizeExceeded){
-                        throw new LineSizeExceededException();
+
+                m_ReadBufferOffset  = 0;
+                m_ReadBufferCount   = initialRead;
+                m_BytesReaded      += initialRead;
+                m_LastActivity      = DateTime.Now;
+            }
+
+            // Check first line for immediate terminator or dot-stuffing.
+            if (m_pReadBuffer[m_ReadBufferOffset] == (byte)'.'){
+                while(this.BytesInReadBuffer < 3){
+                    int rem = this.BytesInReadBuffer;
+                    if(m_ReadBufferOffset > 0 && rem > 0){
+                        m_pReadBuffer.AsSpan(m_ReadBufferOffset,rem).CopyTo(m_pReadBuffer);
                     }
-                    if(maxCountExceeded){
+
+                    m_ReadBufferOffset = 0;
+                    m_ReadBufferCount  = rem;
+
+                    int readMore = await m_pStream.ReadAsync(m_pReadBuffer.AsMemory(rem),cancellationToken).ConfigureAwait(false);
+                    if(readMore == 0){
+                        throw new IncompleteDataException("Data is not period-terminated.");
+                    }
+
+                    m_ReadBufferCount += readMore;
+                    m_BytesReaded     += readMore;
+                    m_LastActivity     = DateTime.Now;
+                }
+
+                byte s1 = m_pReadBuffer[m_ReadBufferOffset + 1];
+                if(s1 == (byte)'\r' && m_pReadBuffer[m_ReadBufferOffset + 2] == (byte)'\n'){
+                    m_ReadBufferOffset += 3;
+                    return 0;
+                }
+                if(s1 == (byte)'.'){
+                    // Leading dot-stuffed line (".."): skip the first '.'
+                    m_ReadBufferOffset += 1;
+                }
+            }
+
+            while(true){
+                int available = m_ReadBufferCount - m_ReadBufferOffset;
+                if(available == 0){
+                    int readCount = await m_pStream.ReadAsync(m_pReadBuffer,cancellationToken).ConfigureAwait(false);
+                    if(readCount == 0){
+                        throw new IncompleteDataException("Data is not period-terminated.");
+                    }
+
+                    m_ReadBufferOffset  = 0;
+                    m_ReadBufferCount   = readCount;
+                    m_BytesReaded      += readCount;
+                    m_LastActivity      = DateTime.Now;
+                    available           = readCount;
+                }
+
+                // Vectorized SIMD scan directly for "\r\n." (do not hold ReadOnlySpan across await)
+                int matchIdx;
+                int holdBack = 0;
+                {
+                    ReadOnlySpan<byte> span = m_pReadBuffer.AsSpan(m_ReadBufferOffset,available);
+                    matchIdx = span.IndexOf("\r\n."u8);
+                    if(matchIdx < 0){
+                        if(span[available - 1] == (byte)'\r'){
+                            holdBack = 1;
+                        }
+                        else if(available >= 2 && span[available - 2] == (byte)'\r' && span[available - 1] == (byte)'\n'){
+                            holdBack = 2;
+                        }
+                    }
+                }
+
+                if(matchIdx < 0){
+                    int writeLen = available - holdBack;
+                    if(writeLen > 0){
+                        if(!maxExceeded){
+                            if((bytesStored + writeLen) <= maxCount){
+                                await storeStream.WriteAsync(m_pReadBuffer.AsMemory(m_ReadBufferOffset,writeLen),cancellationToken).ConfigureAwait(false);
+                                bytesStored += writeLen;
+                            }
+                            else{
+                                int allowed = (int)(maxCount - bytesStored);
+                                if(allowed > 0 && exceededAction != SizeExceededAction.ThrowException){
+                                    await storeStream.WriteAsync(m_pReadBuffer.AsMemory(m_ReadBufferOffset,allowed),cancellationToken).ConfigureAwait(false);
+                                    bytesStored += allowed;
+                                }
+
+                                maxExceeded = true;
+                                if(exceededAction == SizeExceededAction.ThrowException){
+                                    throw new DataSizeExceededException();
+                                }
+                            }
+                        }
+
+                        m_ReadBufferOffset += writeLen;
+                    }
+
+                    if(holdBack > 0){
+                        if(m_ReadBufferOffset > 0){
+                            m_pReadBuffer.AsSpan(m_ReadBufferOffset,holdBack).CopyTo(m_pReadBuffer);
+                        }
+
+                        m_ReadBufferOffset = 0;
+                        m_ReadBufferCount  = holdBack;
+
+                        int readMore = await m_pStream.ReadAsync(m_pReadBuffer.AsMemory(holdBack),cancellationToken).ConfigureAwait(false);
+                        if(readMore == 0){
+                            throw new IncompleteDataException("Data is not period-terminated.");
+                        }
+
+                        m_ReadBufferCount += readMore;
+                        m_BytesReaded     += readMore;
+                        m_LastActivity     = DateTime.Now;
+                    }
+
+                    continue;
+                }
+
+                // Index right after "\r\n." (pattern length = 3)
+                int afterDot = matchIdx + 3;
+
+                // Need 2 bytes after "\r\n." to check for "\r\n" (terminator) or "." (dot-stuffing):
+                // write everything before "\r\n.", slide "\r\n." to index 0, and read more bytes.
+                if(available - afterDot < 2){
+                    if(matchIdx > 0){
+                        if(!maxExceeded){
+                            if((bytesStored + matchIdx) <= maxCount){
+                                await storeStream.WriteAsync(m_pReadBuffer.AsMemory(m_ReadBufferOffset,matchIdx),cancellationToken).ConfigureAwait(false);
+                                bytesStored += matchIdx;
+                            }
+                            else{
+                                int allowed = (int)(maxCount - bytesStored);
+                                if(allowed > 0 && exceededAction != SizeExceededAction.ThrowException){
+                                    await storeStream.WriteAsync(m_pReadBuffer.AsMemory(m_ReadBufferOffset,allowed),cancellationToken).ConfigureAwait(false);
+                                    bytesStored += allowed;
+                                }
+
+                                maxExceeded = true;
+                                if(exceededAction == SizeExceededAction.ThrowException){
+                                    throw new DataSizeExceededException();
+                                }
+                            }
+                        }
+
+                        m_ReadBufferOffset += matchIdx;
+                    }
+
+                    int slideLen = m_ReadBufferCount - m_ReadBufferOffset;
+                    if(m_ReadBufferOffset > 0 && slideLen > 0){
+                        m_pReadBuffer.AsSpan(m_ReadBufferOffset,slideLen).CopyTo(m_pReadBuffer);
+                    }
+
+                    m_ReadBufferOffset = 0;
+                    m_ReadBufferCount  = slideLen;
+
+                    int readMore = await m_pStream.ReadAsync(m_pReadBuffer.AsMemory(slideLen),cancellationToken).ConfigureAwait(false);
+                    if(readMore == 0){
+                        throw new IncompleteDataException("Data is not period-terminated.");
+                    }
+
+                    m_ReadBufferCount += readMore;
+                    m_BytesReaded     += readMore;
+                    m_LastActivity     = DateTime.Now;
+                    continue;
+                }
+
+                // Write everything up to and including "\r\n" (excluding the '.') directly from m_pReadBuffer
+                int bodyLen = afterDot - 1;
+                byte next1 = m_pReadBuffer[m_ReadBufferOffset + afterDot];
+                byte next2 = m_pReadBuffer[m_ReadBufferOffset + afterDot + 1];
+
+                if(bodyLen > 0 && !maxExceeded){
+                    if((bytesStored + bodyLen) <= maxCount){
+                        await storeStream.WriteAsync(m_pReadBuffer.AsMemory(m_ReadBufferOffset,bodyLen),cancellationToken).ConfigureAwait(false);
+                        bytesStored += bodyLen;
+                    }
+                    else{
+                        int allowed = (int)(maxCount - bytesStored);
+                        if(allowed > 0 && exceededAction != SizeExceededAction.ThrowException){
+                            await storeStream.WriteAsync(m_pReadBuffer.AsMemory(m_ReadBufferOffset,allowed),cancellationToken).ConfigureAwait(false);
+                            bytesStored += allowed;
+                        }
+
+                        maxExceeded = true;
+                        if(exceededAction == SizeExceededAction.ThrowException){
+                            throw new DataSizeExceededException();
+                        }
+                    }
+                }
+
+                // 1. Check for period terminator: "\r\n.\r\n"
+                if(next1 == (byte)'\r' && next2 == (byte)'\n'){
+                    m_ReadBufferOffset += afterDot + 2;
+                    if(maxExceeded){
                         throw new DataSizeExceededException();
                     }
 
                     return bytesStored;
                 }
-                // Normal line.
-                else if(!maxLineSizeExceeded && !maxCountExceeded){
-                    if((bytesStored + result.LineBytesInBuffer) <= maxCount){
-                        // Period handling: If line starts with '.', it must be removed.
-                        if(bufferSpan[0] == '.'){
-                            // Skip the leading dot
-                            var lineWithoutDot = buffer.Slice(1,result.BytesInBuffer - 1);
-                            await storeStream.WriteAsync(lineWithoutDot,cancellationToken).ConfigureAwait(false);
-                            bytesStored += lineWithoutDot.Length;
-                        }
-                        // Nomrmal line.
-                        else{
-                            var line = buffer.Slice(0,result.BytesInBuffer);
-                            await storeStream.WriteAsync(line,cancellationToken).ConfigureAwait(false);
-                            bytesStored += line.Length;
-                        }
-                    }
-                    // Maximum allowed data to store bytes is exceeded.
-                    else{                                             
-                        maxCountExceeded = true;
-                        if(exceededAction == SizeExceededAction.ThrowException){
-                            throw new DataSizeExceededException();
-                        }   
-                    }
+
+                // 2. Check for dot-stuffing ("\r\n.."): skip the stuffed '.', keep the second '.' in m_pReadBuffer
+                if(next1 == (byte)'.'){
+                    m_ReadBufferOffset += afterDot;
+                }
+                else{
+                    // Non-standard unstuffed dot ("\r\n.X"): keep '.' in m_pReadBuffer and continue scanning from '.'
+                    m_ReadBufferOffset += afterDot - 1;
                 }
             }
         }
@@ -1193,223 +1220,162 @@ namespace LumiSoft.Net.IO
 
         #endregion
 
-        #region method WritePeriodTerminated
-
-        /// <summary>
-        /// Synchronously writes a period‑terminated data block to the underlying stream.
-        /// This method is a blocking wrapper around
-        /// <see cref="WritePeriodTerminatedAsync(Stream,long,int,SizeExceededAction,System.Threading.CancellationToken)"/>.
-        /// </summary>
-        /// <param name="sourceStream">
-        /// The stream from which lines are read and encoded into a period‑terminated block.
-        /// </param>
-        /// <param name="maxCount">
-        /// The maximum number of bytes allowed to be written. Must be at least 8000.
-        /// When the accumulated output exceeds this limit, behavior is controlled by
-        /// <paramref name="exceededAction"/>.
-        /// </param>
-        /// <param name="maxLineSize">
-        /// The maximum allowed size of a single line. Must be at least 64.
-        /// </param>
-        /// <param name="exceededAction">
-        /// Specifies how size overflow conditions are handled.
-        /// <see cref="SizeExceededAction.ThrowException"/> causes the method to throw
-        /// immediately when the next line would exceed <paramref name="maxCount"/>.
-        /// <see cref="SizeExceededAction.JunkAndThrowException"/> causes overflowing data
-        /// to be ignored while the method continues reading until end‑of‑stream, and then
-        /// throws <see cref="DataSizeExceededException"/> after the operation completes.
-        /// </param>
-        /// <returns>
-        /// The total number of bytes written to the underlying stream, including the final
-        /// period terminator sequence.
-        /// </returns>
-        /// <exception cref="ObjectDisposedException">
-        /// Thrown if this <see cref="SmartStream"/> instance has been disposed.
-        /// </exception>
-        /// <exception cref="ArgumentException">
-        /// Thrown if <paramref name="maxCount"/> or <paramref name="maxLineSize"/> is below
-        /// the required minimum.
-        /// </exception>
-        /// <exception cref="DataSizeExceededException">
-        /// Thrown when the encoded output exceeds <paramref name="maxCount"/> and the
-        /// overflow policy requires an exception. Also thrown at end‑of‑stream when
-        /// <see cref="SizeExceededAction.JunkAndThrowException"/> is used and overflow
-        /// occurred.
-        /// </exception>
-        /// <remarks>
-        /// This synchronous wrapper blocks the calling thread until the asynchronous
-        /// operation completes. All data encoding rules, dot‑escaping behavior, and strict
-        /// CRLF termination semantics are identical to those of the asynchronous method.
-        /// </remarks>
-        public long WritePeriodTerminated(Stream sourceStream,long maxCount,int maxLineSize,SizeExceededAction exceededAction)
-        {
-            if(m_IsDisposed){
-                throw new ObjectDisposedException(this.GetType().Name);
-            }
-            ArgumentNullException.ThrowIfNull(sourceStream);
-            if(maxCount < 8000){
-                throw new ArgumentException("Argument 'maxCount' must be >= 8000.");
-            }
-            if(maxLineSize < 64){
-                throw new ArgumentException("Argument 'maxLineSize' must be >= 64.");
-            }
-
-            using var cts = new CancellationTokenSource(m_Timeout);
-
-            return WritePeriodTerminatedAsync(sourceStream,maxCount,maxLineSize,exceededAction,cts.Token).GetAwaiter().GetResult();
-        }
-
-        #endregion
-
         #region method WritePeriodTerminatedAsync
-
+                
         /// <summary>
-        /// Writes a period‑terminated data block to the underlying stream asynchronously.
-        /// This method reads lines from <paramref name="sourceStream"/>, applies SMTP‑style
-        /// dot‑escaping, enforces size limits, and ensures the final DATA terminator is
-        /// strictly CRLF.CRLF.
+        /// Writes a stream as SMTP/POP3 period-terminated data, applying
+        /// transparency encoding (dot-stuffing) and appending the terminating
+        /// period line asynchronously.
         /// </summary>
         /// <param name="sourceStream">
-        /// The stream from which lines are read and encoded into a period‑terminated block.
-        /// </param>
-        /// <param name="maxCount">
-        /// The maximum number of bytes allowed to be written. Must be at least 8000.
-        /// When the accumulated output exceeds this limit, behavior is controlled by
-        /// <paramref name="exceededAction"/>.
-        /// </param>
-        /// <param name="maxLineSize">
-        /// The maximum allowed size of a single line. Must be at least 64.
-        /// </param>
-        /// <param name="exceededAction">
-        /// Specifies how size overflow conditions are handled.
-        /// <see cref="SizeExceededAction.ThrowException"/> causes the method to throw
-        /// immediately when the next line would exceed <paramref name="maxCount"/>.
-        /// <see cref="SizeExceededAction.JunkAndThrowException"/> causes overflowing data
-        /// to be ignored while the method continues reading until end‑of‑stream, and then
-        /// throws <see cref="DataSizeExceededException"/> after the operation completes.
+        /// Source stream containing the payload to transmit.
         /// </param>
         /// <param name="cancellationToken">
-        /// A token that may be used to cancel the asynchronous operation.
+        /// Cancellation token.
         /// </param>
         /// <returns>
-        /// The total number of bytes written to the underlying stream, including the final
-        /// period terminator sequence.
+        /// The number of payload bytes read from
+        /// <paramref name="sourceStream"/>.
         /// </returns>
-        /// <exception cref="ObjectDisposedException">
-        /// Thrown if this <see cref="SmartStream"/> instance has been disposed.
-        /// </exception>
-        /// <exception cref="ArgumentException">
-        /// Thrown if <paramref name="maxCount"/> or <paramref name="maxLineSize"/> is below
-        /// the required minimum.
-        /// </exception>
-        /// <exception cref="DataSizeExceededException">
-        /// Thrown when the encoded output exceeds <paramref name="maxCount"/> and the
-        /// overflow policy requires an exception. Also thrown at end‑of‑stream when
-        /// <see cref="SizeExceededAction.JunkAndThrowException"/> is used and overflow
-        /// occurred.
-        /// </exception>
-        /// <remarks>
-        /// <para>
-        /// Lines beginning with a dot (<c>.</c>) are dot‑escaped by prefixing an additional
-        /// dot according to SMTP period‑terminated block semantics.
-        /// </para>
-        /// <para>
-        /// The final DATA terminator is always written using strict CRLF sequences:
-        /// </para>
-        /// <list type="bullet">
-        /// <item>
-        /// <description>
-        /// If the last processed line ends with CRLF, the terminator <c>.\r\n</c> is written.
-        /// </description>
-        /// </item>
-        /// <item>
-        /// <description>
-        /// If the last processed line does not end with CRLF (including LF‑only or no
-        /// terminator), the sequence <c>\r\n.\r\n</c> is written.
-        /// </description>
-        /// </item>
-        /// </list>
-        /// <para>
-        /// All data is written using asynchronous I/O via
-        /// <see cref="WriteAsync(System.ReadOnlyMemory{byte}, System.Threading.CancellationToken)"/>.
-        /// </para>
-        /// </remarks>
-        public async ValueTask<long> WritePeriodTerminatedAsync(Stream sourceStream,long maxCount,int maxLineSize,SizeExceededAction exceededAction,CancellationToken cancellationToken = default)
+        public async ValueTask<long> WritePeriodTerminatedAsync(
+            Stream sourceStream,
+            CancellationToken cancellationToken = default)
         {
-            if(m_IsDisposed){
+            if (m_IsDisposed) {
                 throw new ObjectDisposedException(this.GetType().Name);
             }
+
             ArgumentNullException.ThrowIfNull(sourceStream);
-            if(maxCount < 8000){
-                throw new ArgumentException("Argument 'maxCount' must be >= 8000.");
+
+            const int bufferSize = 64 * 1024;
+            byte[] readBuffer = System.Buffers.ArrayPool<byte>.Shared.Rent(bufferSize);
+
+            long totalPayloadBytes = 0;
+            int bufferedCount = 0;
+            bool atStartOfStream = true;
+            byte lastByteWritten = 0;
+            byte secondLastByteWritten = 0;
+
+            try {
+                while (true) {
+                    int spaceAvailable = bufferSize - bufferedCount;
+                    if (spaceAvailable <= 0) {
+                        throw new InvalidOperationException("Internal write buffer overflow.");
+                    }
+
+                    int readCount = await sourceStream.ReadAsync(
+                        readBuffer.AsMemory(bufferedCount, spaceAvailable),
+                        cancellationToken).ConfigureAwait(false);
+
+                    if (readCount == 0) {
+                        break;
+                    }
+
+                    totalPayloadBytes += readCount;
+                    bufferedCount += readCount;
+
+                    // Handle a leading '.' at the very beginning of the stream
+                    if (atStartOfStream) {
+                        atStartOfStream = false;
+                        if (readBuffer[0] == (byte)'.') {
+                            await WriteAsync("."u8.ToArray(), 0, 1, cancellationToken).ConfigureAwait(false);
+                        }
+                    }
+
+                    int offset = 0;
+                    while (offset < bufferedCount) {
+                        int remaining = bufferedCount - offset;
+                        int matchIdx;
+                        int holdBack = 0;
+
+                        {
+                            ReadOnlySpan<byte> span = readBuffer.AsSpan(offset, remaining);
+                            matchIdx = span.IndexOf("\r\n."u8);
+
+                            if (matchIdx < 0) {
+                                // Hold back trailing "\r\n" or "\r" so split "\r\n." across reads is never missed
+                                if (remaining >= 2 &&
+                                    span[remaining - 2] == (byte)'\r' &&
+                                    span[remaining - 1] == (byte)'\n')
+                                {
+                                    holdBack = 2;
+                                }
+                                else if (span[remaining - 1] == (byte)'\r')
+                                {
+                                    holdBack = 1;
+                                }
+                            }
+                        }
+
+                        if (matchIdx < 0) {
+                            int safeLen = remaining - holdBack;
+                            if (safeLen > 0) {
+                                if (safeLen == 1) {
+                                    secondLastByteWritten = lastByteWritten;
+                                    lastByteWritten = readBuffer[offset];
+                                }
+                                else {
+                                    secondLastByteWritten = readBuffer[offset + safeLen - 2];
+                                    lastByteWritten = readBuffer[offset + safeLen - 1];
+                                }
+
+                                await WriteAsync(readBuffer, offset, safeLen, cancellationToken).ConfigureAwait(false);
+                                offset += safeLen;
+                            }
+
+                            break;
+                        }
+
+                        // Found "\r\n." at matchIdx: write up to and including "\r\n." (matchIdx + 3), then emit extra '.'
+                        int chunkWithDotLen = matchIdx + 3;
+                        await WriteAsync(readBuffer, offset, chunkWithDotLen, cancellationToken).ConfigureAwait(false);
+                        await WriteAsync("."u8.ToArray(), 0, 1, cancellationToken).ConfigureAwait(false);
+
+                        secondLastByteWritten = (byte)'.';
+                        lastByteWritten = (byte)'.';
+                        offset += chunkWithDotLen;
+                    }
+
+                    // Slide any held-back trailing "\r" or "\r\n" bytes to index 0 for the next read
+                    int unconsumed = bufferedCount - offset;
+                    if (unconsumed > 0 && offset > 0)
+                    {
+                        readBuffer.AsSpan(offset, unconsumed).CopyTo(readBuffer);
+                    }
+                    bufferedCount = unconsumed;
+                }
+
+                // Flush any held-back trailing "\r" or "\r\n" bytes at EOF
+                if (bufferedCount > 0) {
+                    if (bufferedCount == 1) {
+                        secondLastByteWritten = lastByteWritten;
+                        lastByteWritten = readBuffer[0];
+                    }
+                    else {
+                        secondLastByteWritten = readBuffer[bufferedCount - 2];
+                        lastByteWritten = readBuffer[bufferedCount - 1];
+                    }
+
+                    await WriteAsync(readBuffer, 0, bufferedCount, cancellationToken).ConfigureAwait(false);
+                }
+
+                // Terminate with ".\r\n" if empty or already ending with "\r\n", otherwise "\r\n.\r\n"
+                if (totalPayloadBytes == 0 ||
+                    (secondLastByteWritten == (byte)'\r' && lastByteWritten == (byte)'\n'))
+                {
+                    byte[] endDotCrlf = ".\r\n"u8.ToArray();
+                    await WriteAsync(endDotCrlf, 0, endDotCrlf.Length, cancellationToken).ConfigureAwait(false);
+                }
+                else {
+                    byte[] endCrlfDotCrlf = "\r\n.\r\n"u8.ToArray();
+                    await WriteAsync(endCrlfDotCrlf, 0, endCrlfDotCrlf.Length, cancellationToken).ConfigureAwait(false);
+                }
+
+                await FlushAsync(cancellationToken).ConfigureAwait(false);
+                return totalPayloadBytes;
             }
-            if(maxLineSize < 64){
-                throw new ArgumentException("Argument 'maxLineSize' must be >= 64.");
-            }
-
-            Memory<byte> buffer         = new Memory<byte>(new byte[maxLineSize]);
-                         buffer.Span[0] = (byte)'.'; 
-            Memory<byte> readBuffer     = buffer.Slice(1); // Reserve first byte for additional '.'.
-            bool         exceeded       = false;
-            long         bytesStored    = 0;
-            bool         lastLineCRLF   = false;
-            var          source         = new SmartStream(sourceStream,false);
-            while(true){
-                ReadLineResult result = await source.ReadLineAsync(readBuffer,exceededAction,cancellationToken).ConfigureAwait(false);
-
-                // We reached end of stream, no more data.
-                if(result.BytesInBuffer == 0){
-                    if(exceeded){
-                        throw new DataSizeExceededException();
-                    }
-                    
-                    if(lastLineCRLF){
-                        // Write .CRLF terminator.
-                        Memory<byte> crlfDotTerminator = new byte[]{(byte)'.',(byte)'\r',(byte)'\n'};
-                        await WriteAsync(crlfDotTerminator,cancellationToken).ConfigureAwait(false);
-                        bytesStored += crlfDotTerminator.Length;
-
-                        return bytesStored;
-                    }
-                    // Last line not including CRLF, add it.
-                    else{
-                        // Write CRLF.CRLF terminator.
-                        Memory<byte> crlfDotTerminator = new byte[]{(byte)'\r',(byte)'\n',(byte)'.',(byte)'\r',(byte)'\n'};
-                        await WriteAsync(crlfDotTerminator,cancellationToken).ConfigureAwait(false);
-                        bytesStored += crlfDotTerminator.Length;
-
-                        return bytesStored;
-                    }
-                }
-
-                Memory<byte> lineBuffer;
-                // Period handled line. If line starts with period '.', additional period is added.
-                if(result.LineBytesInBuffer > 0 && buffer.Span[1] == (byte)'.'){
-                    // buffer[0] already contains '.'
-                    lineBuffer = buffer.Slice(0,result.BytesInBuffer + 1);
-                    
-                }
-                // Normal line.
-                else{
-                    lineBuffer = buffer.Slice(1,result.BytesInBuffer);
-                }
-
-                if((bytesStored + lineBuffer.Length) <= maxCount){                        
-                    await WriteAsync(lineBuffer,cancellationToken).ConfigureAwait(false);
-                    bytesStored += lineBuffer.Length;
-                }
-                // Maximum allowed data to store bytes is exceeded.
-                else{                                             
-                    exceeded = true;
-                    if(exceededAction == SizeExceededAction.ThrowException){
-                        throw new DataSizeExceededException();
-                    }   
-                }
-
-                lastLineCRLF = false;
-                if(lineBuffer.Length >= 2 && lineBuffer.Span[lineBuffer.Length - 2] == (byte)'\r' && lineBuffer.Span[lineBuffer.Length - 1] == (byte)'\n'){
-                    lastLineCRLF = true;
-                }
+            finally {
+                System.Buffers.ArrayPool<byte>.Shared.Return(readBuffer);
             }
         }
 

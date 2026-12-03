@@ -508,9 +508,8 @@ namespace LumiSoft.Net.POP3.Server
 
                 return;
             }
-
-            string mechanism = cmdText;
-            if(string.IsNullOrEmpty(mechanism)){
+            
+            if(string.IsNullOrEmpty(cmdText)){
                 StringBuilder resp = new StringBuilder();
                 resp.Append("+OK\r\n");
                 foreach(AUTH_SASL_Server authMechanism in m_pAuthentications.Values){
@@ -525,6 +524,19 @@ namespace LumiSoft.Net.POP3.Server
                 await this.TcpStream.WriteLineAsync(responseString);
 
                 return;
+            }
+
+            string[] args = cmdText.Split(' ');
+            string mechanism = args[0];
+            byte[]? intialResponse = null;
+            if(args.Length > 1) {
+                try {
+                    intialResponse = Convert.FromBase64String(args[1]);
+                }
+                catch {
+                    await SendResponseAsync(new POP3_ServerResponse("-ERR", null, "Invalid base64 initial response."));
+                    return;
+                }
             }
 
             AUTH_SASL_Server? auth = null;
@@ -542,7 +554,7 @@ namespace LumiSoft.Net.POP3.Server
                 return;
             }
 
-            byte[] clientResponse = [];
+            byte[] clientResponse = intialResponse == null ? [] : intialResponse;
             auth.Reset();
             while(true){
                 byte[]? serverResponse = await auth.ContinueAsync(clientResponse);
@@ -1083,7 +1095,7 @@ namespace LumiSoft.Net.POP3.Server
                     try{
                         await SendResponseAsync(new POP3_ServerResponse("+OK",null,"Message follows."));
 
-                        long countWritten = await this.TcpStream.WritePeriodTerminatedAsync(e.MessageStream,int.MaxValue,32000,SizeExceededAction.JunkAndThrowException);
+                        long countWritten = await this.TcpStream.WritePeriodTerminatedAsync(e.MessageStream);
                         LogAddWrite(countWritten,"Wrote message(" + countWritten + " bytes).");                        
                     }
                     finally{

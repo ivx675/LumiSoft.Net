@@ -1219,7 +1219,7 @@ namespace LumiSoft.Net.SMTP.Server
                 byte[] recevived = CreateReceivedHeader();
                 await m_pMessageStream.WriteAsync(recevived);
 
-                int msgSize = await this.TcpStream.ReadPeriodTerminatedAsync(m_pMessageStream,this.Server.MaxMessageSize,32000,SizeExceededAction.JunkAndThrowException);
+                long msgSize = await this.TcpStream.ReadPeriodTerminatedAsync(m_pMessageStream,this.Server.MaxMessageSize,SizeExceededAction.JunkAndThrowException);
                 LogAddRead(msgSize,$"Message received: {msgSize} bytes.");
             }
             catch(Exception x){

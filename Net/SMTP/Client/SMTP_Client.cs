@@ -1681,7 +1681,7 @@ namespace LumiSoft.Net.SMTP.Client
                     throw new SMTP_ClientException(smtpResponse);
                 }
 
-                long count =await this.TcpStream!.WritePeriodTerminatedAsync(stream,int.MaxValue,32000,SizeExceededAction.JunkAndThrowException,cancellationToken);
+                long count =await this.TcpStream!.WritePeriodTerminatedAsync(stream,cancellationToken);
                 LogAddWrite(count,"Wrote " + count + " bytes.");
 
                 smtpResponse = await ReadResponseAsync(cancellationToken);

@@ -2567,7 +2567,7 @@ namespace LumiSoft.Net.POP3.Client
 
             var serverResponse = await ReadResponseAsync(cancellationToken);
             if(serverResponse.IsSuccess){
-                int countStored = await this.TcpStream.ReadPeriodTerminatedAsync(stream,maxCount,64000,SizeExceededAction.JunkAndThrowException,cancellationToken);
+                long countStored = await this.TcpStream.ReadPeriodTerminatedAsync(stream,maxCount,SizeExceededAction.JunkAndThrowException,cancellationToken);
                 LogAddWrite(countStored,$"Top of message {messageNumber} retrieved ({countStored} bytes).");
             }
             else{
@@ -2781,7 +2781,7 @@ namespace LumiSoft.Net.POP3.Client
 
             var serverResponse = await ReadResponseAsync(cancellationToken);
             if(serverResponse.IsSuccess){
-                int countStored = await this.TcpStream.ReadPeriodTerminatedAsync(stream,maxCount,64000,SizeExceededAction.JunkAndThrowException,cancellationToken);
+                long countStored = await this.TcpStream.ReadPeriodTerminatedAsync(stream,maxCount,SizeExceededAction.JunkAndThrowException,cancellationToken);
                 LogAddWrite(countStored,$"Message {messageNumber} retrieved ({countStored} bytes).");
             }
             else{
