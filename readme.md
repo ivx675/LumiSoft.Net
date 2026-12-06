@@ -32,6 +32,16 @@ A cross‑platform .NET networking library providing **client and server compone
 
 ## Version History
 
+### 10.7.0 (06.12.2026)
+
+#### SMTP Client/Server POP3 Client/Server
+- Reworked SMTP/POP3 period-terminated stream handling to use span-based
+  block scanning instead of line-by-line processing. Improves dot-stuffing
+  performance 6x.
+
+  For other improvements and fixes, see the Git change log for additional details.
+  https://github.com/ivx675/LumiSoft.Net/activity
+
 ### 10.6.0 (23.11.2026)
 
 #### SMTP Client/Server
