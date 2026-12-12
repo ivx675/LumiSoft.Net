@@ -19,7 +19,7 @@ A cross‑platform .NET networking library providing **client and server compone
 
 - **IMAP Server** (IMAP4rev2, STARTTLS, AUTH OAUTHBEARER/PLAIN/LOGIN/CRAM-MD5/DIGEST-MD5, NAMESPACE, QUOTA, ACL, IDLE, ENABLE, UTF8=ACCEPT, SASL-IR, UIDPLUS)
  
-- **MIME** message creation and parsing
+- **MIME** message creation and parsing. DKIM signing and verification support.
 
 ### Networking Components
 - **DNS Client** (A,AAAA,CNAME,HINFO,MX,NAPTR,NS,PTR,SOA,SRV,TXT)
@@ -31,6 +31,9 @@ A cross‑platform .NET networking library providing **client and server compone
 ---
 
 ## Version History
+
+### 10.8.0 (xx.12.2026)
+- Cleaned up and removed deprecated code. (SIP, SDP, RTP, Media, SMTP Relay)
 
 ### 10.7.0 (06.12.2026)
 
@@ -118,6 +121,10 @@ https://github.com/ivx675/lsMailServer
 ## Examples
 
 [https://github.com/ivx675/LumiSoft.Net/tree/master/Examples](https://github.com/ivx675/LumiSoft.Net/tree/master/Examples)
+
+A fully operational .NET SMTP, POP3, and IMAP server based on LumiSoft.Net, see
+[https://github.com/ivx675/lsMailServer](https://github.com/ivx675/lsMailServer)
+
 
 ## Repository
 
