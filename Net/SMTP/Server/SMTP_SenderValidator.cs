@@ -112,8 +112,9 @@ namespace LumiSoft.Net.SMTP.Server
         #region method ValidateAsync
 
         /// <summary>
-        /// Validates an incoming SMTP sender against domain resolution, SPF policy evaluation,
-        /// and MX/domain IP fallback when no SPF record is published.
+        /// Validates an incoming SMTP sender against the sender domain's SPF
+        /// policy. If the domain does not publish an SPF record, validation
+        /// falls back to MX and domain IP authorization checks.
         /// </summary>
         /// <param name="remoteIP">The remote client IP address initiating the SMTP connection.</param>
         /// <param name="ehloName">The hostname or domain provided in the client's <c>EHLO</c>/<c>HELO</c> command.</param>
@@ -138,12 +139,21 @@ namespace LumiSoft.Net.SMTP.Server
             IPAddress normalizedIp = remoteIP.IsIPv4MappedToIPv6 ? remoteIP.MapToIPv4() : remoteIP;
 
             string normalizedMailbox = NormalizeMailbox(mailFrom);
-            string? targetDomain = ExtractValidationDomain(normalizedMailbox, ehloName);
+
+            string? targetDomain = ExtractValidationDomain(normalizedMailbox);
+
             if (string.IsNullOrWhiteSpace(targetDomain)) {
-                return Result.PermanentReject(
-                    "Unable to determine a valid sender or EHLO domain for validation.",
-                    subject: 7,
-                    detail: 1);
+                string cleanEhlo = (ehloName ?? string.Empty).Trim().TrimEnd('.');
+
+                if (string.IsNullOrWhiteSpace(cleanEhlo)) {
+                    return Result.PermanentReject(
+                        "Unable to determine a valid sender or EHLO domain for validation.",
+                        subject: 7,
+                        detail: 1);
+                }
+
+                // RFC 7208 HELO SPF evaluation for null reverse-path senders (MAIL FROM:<>).
+                targetDomain = cleanEhlo;
             }
 
             // Evaluate SPF first so legitimate senders with valid SPF pass directly.
@@ -303,7 +313,10 @@ namespace LumiSoft.Net.SMTP.Server
                 }
 
                 if (txtResponse.ResponseCode == DNS_ResponseCode.NameError) {
-                    return StepOutcome.None();
+                    return StepOutcome.PermFail(Result.PermanentReject(
+                        $"Domain '{cleanDomain}' does not exist.",
+                        subject: 7,
+                        detail: 1));
                 }
 
                 if (txtResponse.ResponseCode != DNS_ResponseCode.NoError) {
@@ -567,17 +580,19 @@ namespace LumiSoft.Net.SMTP.Server
 
         #region method ExtractValidationDomain
 
-        private static string? ExtractValidationDomain(string normalizedMailbox, string? ehloName)
+        private static string? ExtractValidationDomain(string normalizedMailbox)
         {
             if (!string.IsNullOrEmpty(normalizedMailbox)) {
                 int atIndex = normalizedMailbox.LastIndexOf('@');
+
                 if (atIndex > 0 && atIndex < normalizedMailbox.Length - 1) {
-                    return normalizedMailbox.Substring(atIndex + 1).Trim().TrimEnd('.');
+                    return normalizedMailbox.Substring(atIndex + 1)
+                        .Trim()
+                        .TrimEnd('.');
                 }
             }
 
-            string cleanEhlo = (ehloName ?? string.Empty).Trim().TrimEnd('.');
-            return string.IsNullOrWhiteSpace(cleanEhlo) ? null : cleanEhlo;
+            return null;
         }
 
         #endregion
