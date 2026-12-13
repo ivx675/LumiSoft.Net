@@ -33,7 +33,7 @@ A cross‑platform .NET networking library providing **client and server compone
 ## Version History
 
 ### 10.8.0 (xx.12.2026)
-- Cleaned up and removed deprecated code. (SIP, SDP, RTP, Media, SMTP Relay)
+- Cleaned up and removed deprecated code. (SIP, SDP, RTP, Media, SMTP Relay, UDP)
 
 ### 10.7.0 (06.12.2026)
 

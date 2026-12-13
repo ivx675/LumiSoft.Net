@@ -7,7 +7,7 @@
     <GenerateDocumentationFile>True</GenerateDocumentationFile>
     <Title>LumiSoft Net</Title>
     <Authors>LumiSoft</Authors>
-    <Description>LumiSoft.Net is a cross‑platform .NET networking library providing full client and server implementations for SMTP, POP3, IMAP, and FTP, plus client‑only components for DNS,SMIME, MIME, WebDav, STUN, and UPnP.</Description>
+    <Description>LumiSoft.Net is a cross‑platform .NET networking library providing full client and server implementations for SMTP, POP3, IMAP, and FTP, plus client‑only components for DNS,SMIME, MIME, WebDav, and STUN.</Description>
     <AssemblyVersion></AssemblyVersion>
     <FileVersion></FileVersion>
     <InformationalVersion>10.8.0</InformationalVersion>
@@ -18,7 +18,7 @@
     <PackageReadmeFile>readme.md</PackageReadmeFile>
     <PackageProjectUrl>https://github.com/ivx675/LumiSoft.Net</PackageProjectUrl>
     <RepositoryUrl>https://github.com/ivx675/LumiSoft.Net</RepositoryUrl>
-    <PackageTags>smtp;smtpserver;pop3;pop3server;imap;imapserver;mailserver;ftp;dns;dns;mime;webdav;stun;networking;async;email;mail;dkim</PackageTags>
+    <PackageTags>smtp;smtpserver;pop3;pop3server;imap;imapserver;mailserver;ftp;dns;dns;mime;webdav;stun;networking;async;email;mail;dkim;spf</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
