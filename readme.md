@@ -35,6 +35,8 @@ A cross‑platform .NET networking library providing **client and server compone
 ### 10.8.0 (xx.12.2026)
 - Cleaned up and removed deprecated code. (SIP, SDP, RTP, Media, SMTP Relay, UDP)
 
+  For SMTP Relay replacement, see lsMailServer project how to implement it: https://github.com/ivx675/lsMailServer/blob/master/src/lsMailServer/Services/SmtpRelayService.cs
+
 ### 10.7.0 (06.12.2026)
 
 #### SMTP Client/Server POP3 Client/Server

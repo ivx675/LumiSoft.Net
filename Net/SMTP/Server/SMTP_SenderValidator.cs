@@ -9,7 +9,7 @@ using LumiSoft.Net.DNS.Client;
 namespace LumiSoft.Net.SMTP.Server
 {
     /// <summary>
-    /// Provides inbound SMTP sender validation via reverse DNS (PTR), SPF record evaluation,
+    /// Provides inbound SMTP sender validation via SPF record evaluation,
     /// and MX/Domain IP fallback authorization without exception-driven control flow.
     /// </summary>
     public static class SMTP_SenderValidator
