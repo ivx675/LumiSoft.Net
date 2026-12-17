@@ -7,9 +7,6 @@ using LumiSoft.Net.Log;
 using LumiSoft.Net.Mail;
 using LumiSoft.Net.MIME;
 using LumiSoft.Net.TCP;
-using System;
-using System.Collections.Generic;
-using System.IO;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
@@ -38,15 +35,15 @@ namespace LumiSoft.Net.SMTP.Client
     /// </summary>
     public class SMTP_Client : TCP_Client
     {
-        private string?          m_LocalHostName      = null;
-        private string?          m_RemoteHostName     = null;
-        private string           m_GreetingText       = "";
-        private bool             m_IsEsmtpSupported   = false;
-        private List<string>     m_pEsmtpFeatures     = [];
-        private string?          m_MailFrom           = null;
-        private List<string>?    m_pRecipients        = null;
-        private GenericIdentity? m_pAuthdUserIdentity = null;
-        private long             m_MaxMessageSize     = -1;    
+        private string?              m_LocalHostName      = null;
+        private string?              m_RemoteHostName     = null;
+        private string               m_GreetingText       = "";
+        private bool                 m_IsEsmtpSupported   = false;
+        private List<string>         m_pEsmtpFeatures     = [];
+        private SMTP_t_MailFrom?     m_pMailFrom          = null;
+        private List<SMTP_t_RcptTo>? m_pRecipients        = null;
+        private GenericIdentity?     m_pAuthdUserIdentity = null;
+        private long                 m_MaxMessageSize     = -1;    
         
         /// <summary>
         /// Default constructor.
@@ -121,7 +118,7 @@ namespace LumiSoft.Net.SMTP.Client
             if(smtpResponse.ReplyCode == 220){
                 m_GreetingText = string.Join("\r\n",smtpResponse.ReplyLines.Select((replyLine) => replyLine.Text));
                 m_pEsmtpFeatures = new List<string>();
-                m_pRecipients = new List<string>();
+                m_pRecipients = new List<SMTP_t_RcptTo>();
             }
             // SMTP server rejected connection.
             else{
@@ -228,7 +225,7 @@ namespace LumiSoft.Net.SMTP.Client
             m_RemoteHostName     = null;
             m_GreetingText       = "";
             m_IsEsmtpSupported   = false;
-            m_MailFrom           = null;
+            m_pMailFrom          = null;
             m_pRecipients        = null;
             m_pAuthdUserIdentity = null;
 
@@ -553,7 +550,7 @@ namespace LumiSoft.Net.SMTP.Client
                 LogAddText("TLS handshake completed sucessfully.");
 
                 m_LocalHostName = null;
-                m_MailFrom = null;
+                m_pMailFrom = null;
                 m_pRecipients!.Clear();
             }
             else{
@@ -901,10 +898,9 @@ namespace LumiSoft.Net.SMTP.Client
         /// should be included in the <c>MAIL FROM</c> command. The default value
         /// is <c>false</c>.
         ///
-        /// Set this parameter to <c>true</c> when internationalized email addresses
-        /// containing non-ASCII characters are used in the <c>MAIL FROM</c> or
-        /// <c>RCPT TO</c> commands. For example, the address
-        /// <c>jüri@example.com</c> requires <c>SMTPUTF8</c>.
+        /// Set this parameter to true when a non-ASCII email address is used
+        /// in the MAIL FROM command or any subsequent RCPT TO command. For
+        /// example, the address jüri@example.com requires SMTPUTF8.
         ///
         /// When <c>true</c>, the <c>SMTPUTF8</c> parameter is always sent. No
         /// capability check is performed by this method. If the server does not
@@ -920,6 +916,10 @@ namespace LumiSoft.Net.SMTP.Client
         /// </exception>
         /// <exception cref="ArgumentNullException">
         /// Thrown if <paramref name="from"/> is <c>null</c>.
+        /// </exception>
+        /// <exception cref="ArgumentException">
+        /// Thrown when <paramref name="smtpUtf8"/> is <c>false</c> and
+        /// <paramref name="from"/> contains non-ASCII characters.
         /// </exception>
         /// <exception cref="SMTP_ClientException">
         /// Thrown when the server rejects the <c>MAIL FROM</c> command and does not
@@ -1000,10 +1000,9 @@ namespace LumiSoft.Net.SMTP.Client
         /// should be included in the <c>MAIL FROM</c> command. The default value
         /// is <c>false</c>.
         ///
-        /// Set this parameter to <c>true</c> when internationalized email addresses
-        /// containing non-ASCII characters are used in the <c>MAIL FROM</c> or
-        /// <c>RCPT TO</c> commands. For example, the address
-        /// <c>jüri@example.com</c> requires <c>SMTPUTF8</c>.
+        /// Set this parameter to true when a non-ASCII email address is used
+        /// in the MAIL FROM command or any subsequent RCPT TO command. For
+        /// example, the address jüri@example.com requires SMTPUTF8.
         ///
         /// When <c>true</c>, the <c>SMTPUTF8</c> parameter is always sent. No
         /// capability check is performed by this method. If the server does not
@@ -1023,9 +1022,16 @@ namespace LumiSoft.Net.SMTP.Client
         /// <exception cref="ArgumentNullException">
         /// Thrown if <paramref name="from"/> is <c>null</c>.
         /// </exception>
+        /// <exception cref="ArgumentException">
+        /// Thrown when <paramref name="smtpUtf8"/> is <c>false</c> and
+        /// <paramref name="from"/> contains non-ASCII characters.
+        /// </exception>
         /// <exception cref="SMTP_ClientException">
         /// Thrown when the server rejects the <c>MAIL FROM</c> command and does not
         /// return a successful <c>250</c> reply.
+        /// </exception>
+        /// <exception cref="FormatException">
+        /// Thrown if <paramref name="from"/> is not a valid email address.
         /// </exception>
         /// <remarks>
         /// <para>
@@ -1070,6 +1076,7 @@ namespace LumiSoft.Net.SMTP.Client
             if(m_LocalHostName == null){
                 throw new InvalidOperationException("Call EhloHelo or EhloHeloAsync first.");
             }
+            ArgumentNullException.ThrowIfNull(from);
 
             /* RFC 5321 4.1.1.2. MAIL
 			    mail         = "MAIL FROM:" Reverse-path [SP Mail-parameters] CRLF
@@ -1085,9 +1092,23 @@ namespace LumiSoft.Net.SMTP.Client
                RFC 3461 adds RET and ENVID paramters.
 			*/
 
+            string fromNormalized = from;
+            AddrSpec? address = null;
+            if (!string.IsNullOrEmpty(from)) {
+                address = AddrSpec.Parse(from);
+
+                if (!smtpUtf8 && address.RequiresUtf8) {
+                    throw new ArgumentException(
+                        "SMTPUTF8 must be enabled when the sender address contains UTF-8 characters.",
+                        nameof(smtpUtf8));
+                }
+
+                fromNormalized = address.ToString(smtpUtf8);
+            }
+
             // Build command.
             StringBuilder cmd = new StringBuilder();
-            cmd.Append("MAIL FROM:<" + from + ">");
+            cmd.Append("MAIL FROM:<" + fromNormalized + ">");
             if(SupportsCapability("SIZE") && messageSize > 0){
                 cmd.Append(" SIZE=" + messageSize.ToString());
             }
@@ -1109,7 +1130,7 @@ namespace LumiSoft.Net.SMTP.Client
 
             var smtpResponse = await ReadResponseAsync(cancellationToken);            
             if(smtpResponse.ReplyCode == 250){
-                m_MailFrom = from;
+                m_pMailFrom = new SMTP_t_MailFrom(address, messageSize, null, ret, envid, smtpUtf8);
             }
             // MAIL FROM failed.
             else{
@@ -1146,6 +1167,9 @@ namespace LumiSoft.Net.SMTP.Client
         /// Thrown when the server does not return a successful <c>250</c> reply,
         /// indicating that the <c>RCPT TO</c> command failed.
         /// </exception>
+        /// <exception cref="FormatException">
+        /// Thrown if <paramref name="to"/> is not a valid email address.
+        /// </exception>
         /// <remarks>
         /// This overload sends the <c>RCPT TO</c> command without any delivery
         /// status notification options. It delegates to the full method that
@@ -1168,7 +1192,8 @@ namespace LumiSoft.Net.SMTP.Client
         /// advertised capabilities.
         /// </summary>
         /// <param name="to">
-        /// The envelope recipient address to present to the server.
+        /// The envelope recipient address supplied to the SMTP server in the
+        /// <c>RCPT TO</c> command.
         /// </param>
         /// <param name="notify">
         /// The delivery status notification options for the recipient. Used only
@@ -1189,11 +1214,16 @@ namespace LumiSoft.Net.SMTP.Client
         /// Thrown if <paramref name="to"/> is <c>null</c>.
         /// </exception>
         /// <exception cref="ArgumentException">
-        /// Thrown if <paramref name="to"/> is an empty string.
+        /// Thrown if <paramref name="to"/> is an empty string, or if the recipient
+        /// address contains UTF-8 characters and SMTPUTF8 was not specified in the
+        /// preceding <c>MAIL FROM</c> command.
         /// </exception>
         /// <exception cref="SMTP_ClientException">
         /// Thrown when the server does not return a successful <c>250</c> reply,
         /// indicating that the <c>RCPT TO</c> command failed.
+        /// </exception>
+        /// <exception cref="FormatException">
+        /// Thrown if <paramref name="to"/> is not a valid email address.
         /// </exception>
         /// <remarks>
         /// This method blocks the calling thread until the <c>RCPT TO</c> operation
@@ -1230,7 +1260,8 @@ namespace LumiSoft.Net.SMTP.Client
         /// recipient address without any delivery status notification parameters.
         /// </summary>
         /// <param name="to">
-        /// The envelope recipient address to present to the server.
+        /// The envelope recipient address supplied to the SMTP server in the
+        /// <c>RCPT TO</c> command.
         /// </param>
         /// <param name="cancellationToken">
         /// A token that may be used to cancel the asynchronous read operation.
@@ -1245,11 +1276,16 @@ namespace LumiSoft.Net.SMTP.Client
         /// Thrown if <paramref name="to"/> is <c>null</c>.
         /// </exception>
         /// <exception cref="ArgumentException">
-        /// Thrown if <paramref name="to"/> is an empty string.
+        /// Thrown if <paramref name="to"/> is an empty string, or if the recipient
+        /// address contains UTF-8 characters and SMTPUTF8 was not specified in the
+        /// preceding <c>MAIL FROM</c> command.
         /// </exception>
         /// <exception cref="SMTP_ClientException">
         /// Thrown when the server does not return a successful <c>250</c> reply,
         /// indicating that the <c>RCPT TO</c> command failed.
+        /// </exception>
+        /// <exception cref="FormatException">
+        /// Thrown if <paramref name="to"/> is not a valid email address.
         /// </exception>
         /// <remarks>
         /// This overload sends the <c>RCPT TO</c> command without any delivery
@@ -1274,7 +1310,8 @@ namespace LumiSoft.Net.SMTP.Client
         /// capabilities.
         /// </summary>
         /// <param name="to">
-        /// The envelope recipient address to present to the server.
+        /// The envelope recipient address supplied to the SMTP server in the
+        /// <c>RCPT TO</c> command.
         /// </param>
         /// <param name="notify">
         /// The delivery status notification options for the recipient. Used only
@@ -1286,7 +1323,7 @@ namespace LumiSoft.Net.SMTP.Client
         /// extension.
         /// </param>
         /// <param name="cancellationToken">
-        /// A token that may be used to cancel the asynchronous read operation.
+        /// A token that can be used to cancel the asynchronous operation.
         /// </param>
         /// <exception cref="ObjectDisposedException">
         /// Thrown if the client instance has already been disposed.
@@ -1299,11 +1336,16 @@ namespace LumiSoft.Net.SMTP.Client
         /// Thrown if <paramref name="to"/> is <c>null</c>.
         /// </exception>
         /// <exception cref="ArgumentException">
-        /// Thrown if <paramref name="to"/> is an empty string.
+        /// Thrown if <paramref name="to"/> is an empty string, or if the recipient
+        /// address contains UTF-8 characters and SMTPUTF8 was not specified in the
+        /// preceding <c>MAIL FROM</c> command.
         /// </exception>
         /// <exception cref="SMTP_ClientException">
         /// Thrown when the server does not return a successful <c>250</c> reply,
         /// indicating that the <c>RCPT TO</c> command failed.
+        /// </exception>
+        /// <exception cref="FormatException">
+        /// Thrown if <paramref name="to"/> is not a valid email address.
         /// </exception>
         /// <remarks>
         /// <para>
@@ -1331,7 +1373,7 @@ namespace LumiSoft.Net.SMTP.Client
             if(!this.IsConnected){
                 throw new InvalidOperationException("You must connect first.");
             }
-            if(m_MailFrom == null){
+            if(m_pMailFrom == null){
                 throw new InvalidOperationException("Call MailFrom or MailFromAsync first.");
             }
             if(string.IsNullOrEmpty(to)){
@@ -1346,9 +1388,15 @@ namespace LumiSoft.Net.SMTP.Client
             
                 RFC 3461 adds NOTIFY and ORCPT parameters.
 			*/
+                        
+            AddrSpec address = AddrSpec.Parse(to);
+            if (!m_pMailFrom.SmtpUtf8 == true && address.RequiresUtf8) {
+                throw new ArgumentException(
+                    "The recipient address contains UTF-8 characters, but SMTPUTF8 was not specified in the MAIL FROM command.");
+            }
 
             StringBuilder cmd = new StringBuilder();
-            cmd.Append("RCPT TO:<" + to + ">");
+            cmd.Append("RCPT TO:<" + address.ToString(m_pMailFrom.SmtpUtf8) + ">");
             if(SupportsCapability("DSN") && notify != SMTP_t_DSN_Notify.NotSpecified){
                 cmd.Append(" NOTIFY=");
                 bool first = true;
@@ -1377,9 +1425,7 @@ namespace LumiSoft.Net.SMTP.Client
 
             var smtpResponse = await ReadResponseAsync(cancellationToken);            
             if(smtpResponse.ReplyCode == 250){
-                if(!m_pRecipients!.Contains(to)){
-                    m_pRecipients.Add(to);
-                }
+                m_pRecipients!.Add(new SMTP_t_RcptTo(address, notify, orcpt));
             }
             // RCPT TO failed.
             else{
@@ -1787,7 +1833,7 @@ namespace LumiSoft.Net.SMTP.Client
 
             var smtpResponse = await ReadResponseAsync(cancellationToken);            
             if(smtpResponse.ReplyCode == 250){
-                m_MailFrom = null;
+                m_pMailFrom = null;
                 m_pRecipients?.Clear();
             }
             // RSET failed.
@@ -2696,10 +2742,65 @@ namespace LumiSoft.Net.SMTP.Client
             }
         }
 
+        /// <summary>
+        /// Gets the current MAIL FROM state for the active mail transaction.
+        /// </summary>
+        /// <value>
+        /// An <see cref="SMTP_t_MailFrom"/> instance containing the reverse-path
+        /// mailbox and associated ESMTP parameters specified by the most recent
+        /// successful <c>MAIL FROM</c> command; otherwise <see langword="null"/>
+        /// if no <c>MAIL FROM</c> command has been accepted for the current
+        /// transaction.
+        /// </value>
+        /// <exception cref="ObjectDisposedException">
+        /// Thrown if the client instance has already been disposed.
+        /// </exception>
+        /// <exception cref="InvalidOperationException">
+        /// Thrown if the client is not connected.
+        /// </exception>
+        public SMTP_t_MailFrom? From
+        {
+            get{ 
+                if(this.IsDisposed){
+                    throw new ObjectDisposedException(this.GetType().Name);
+                }
+                if(!this.IsConnected){
+				    throw new InvalidOperationException("You must connect first.");
+			    }
+
+                return m_pMailFrom; 
+            }
+        }
+
+        /// <summary>
+        /// Gets the recipients accepted for the current mail transaction.
+        /// </summary>
+        /// <value>
+        /// An array containing the recipients accepted by successful
+        /// <c>RCPT TO</c> commands in the current mail transaction. Returns an
+        /// empty array if no recipients have been accepted.
+        /// </value>
+        /// <exception cref="ObjectDisposedException">
+        /// Thrown if the client instance has already been disposed.
+        /// </exception>
+        /// <exception cref="InvalidOperationException">
+        /// Thrown if the client is not connected.
+        /// </exception>
+        public SMTP_t_RcptTo[] To
+        {
+            get{ 
+                if(this.IsDisposed){
+                    throw new ObjectDisposedException(this.GetType().Name);
+                }
+                if(!this.IsConnected){
+				    throw new InvalidOperationException("You must connect first.");
+			    }
+
+                return m_pRecipients!.ToArray(); 
+            }
+        }
+
         #endregion
-
-
-        //------- OBSOLETE 
 
     }
 }

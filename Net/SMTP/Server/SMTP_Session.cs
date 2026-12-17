@@ -767,7 +767,7 @@ namespace LumiSoft.Net.SMTP.Server
                 return;
             }
 
-            string         address  = "";
+            AddrSpec?      address  = null;
             int?           size     = null;
             string?        body     = null;
             SMTP_t_DSN_Ret ret      = SMTP_t_DSN_Ret.NotSpecified;
@@ -783,15 +783,14 @@ namespace LumiSoft.Net.SMTP.Server
             }
             // Parse mailbox.
             else{
-                address = cmdText.Substring(1,cmdText.IndexOf('>') - 1).Trim();
+                string addressStr = cmdText.Substring(1,cmdText.IndexOf('>') - 1).Trim();
                 cmdText = cmdText.Substring(cmdText.IndexOf('>') + 1).Trim();
 
-                bool isEmpty = string.IsNullOrEmpty(address);
+                bool isEmpty = string.IsNullOrEmpty(addressStr);
 
                 // MAIL FROM can be empty (<>) OR must have valid email syntax
-                if(!isEmpty && !IsValidEmailSyntax(address)){
-                    string text = "Syntax error: Sender address format is invalid (e.g., user@domain.com).";
-                    await SendResponseAsync(new SMTP_ServerResponse(501,new SMTP_t_EnhancedStatusCode(5,5,4),text));
+                if(!isEmpty && !AddrSpec.TryParse(addressStr,out address)){
+                    await SendResponseAsync(new (501,new (5,5,4),"Invalid sender address syntax."));
 
                     return;
                 }
@@ -883,7 +882,7 @@ namespace LumiSoft.Net.SMTP.Server
             }
 
             #endregion
-
+            
             var from     = new SMTP_t_MailFrom(address,size,body,ret,envID,smtpUtf8);
             var response = new SMTP_ServerResponse(250,null,"OK.");
 
@@ -982,7 +981,7 @@ namespace LumiSoft.Net.SMTP.Server
                 return;
             }
 
-            string            address = "";
+            AddrSpec          address;
             SMTP_t_DSN_Notify notify  = SMTP_t_DSN_Notify.NotSpecified;
             string?           orcpt   = null;
 
@@ -995,22 +994,15 @@ namespace LumiSoft.Net.SMTP.Server
             }
             // Parse mailbox.
             else{
-                address = cmdText.Substring(1,cmdText.IndexOf('>') - 1).Trim();
+                string addressStr = cmdText.Substring(1,cmdText.IndexOf('>') - 1).Trim();
                 cmdText = cmdText.Substring(cmdText.IndexOf('>') + 1).Trim();
 
                 // RCPT TO CANNOT BE EMPTY and must have valid email syntax
-                if (string.IsNullOrEmpty(address) || !IsValidEmailSyntax(address)){
-                    string text = "Syntax error: Recipient address format is invalid or empty.";
-                    await SendResponseAsync(new SMTP_ServerResponse(501,new SMTP_t_EnhancedStatusCode(5,5,4),text));
+                if (string.IsNullOrEmpty(addressStr) || !AddrSpec.TryParse(addressStr, out address!)){
+                    await SendResponseAsync(new (501,new (5,5,4),"Invalid recipient address syntax."));
 
                     return;
                 }
-            }
-            if(address == string.Empty){
-                string text = "Syntax error in parameters or arguments.";
-                await SendResponseAsync(new SMTP_ServerResponse(501,new SMTP_t_EnhancedStatusCode(5,5,2),text));
-
-                return;
             }
 
             #region Parse parameters
@@ -1097,13 +1089,13 @@ namespace LumiSoft.Net.SMTP.Server
                 return;
             }
             // Recipient already specified.
-            if(m_pTo.ContainsKey(address)){
+            if(m_pTo.ContainsKey(address.ToString())){
                 string text = "Recipient already specified.";
                 await SendResponseAsync(new SMTP_ServerResponse(452,new SMTP_t_EnhancedStatusCode(4,5,3),text));
 
                 return;
             }
-
+            
             var to       = new SMTP_t_RcptTo(address,notify,orcpt);
             var response = new SMTP_ServerResponse(250,null,"OK.");
 
@@ -1117,8 +1109,8 @@ namespace LumiSoft.Net.SMTP.Server
 
             // RCPT accepted.
             if(response.IsSuccess){
-                if(!m_pTo.ContainsKey(address)){
-                    m_pTo.Add(address,to);
+                if(!m_pTo.ContainsKey(address.ToString())){
+                    m_pTo.Add(address.ToString(),to);
                 }
             }  
 
@@ -1500,37 +1492,6 @@ namespace LumiSoft.Net.SMTP.Server
 
         #endregion
 
-
-        #region method IsValidEmailSyntax
-
-        private bool IsValidEmailSyntax(string address)
-        {
-            if (string.IsNullOrEmpty(address)) {
-                return false;
-            }
-
-            int atIndex = address.IndexOf('@');
-    
-            // Must have '@', not at the start or end, and only one '@'
-            if (atIndex > 0 && atIndex < address.Length - 1 && address.IndexOf('@', atIndex + 1) == -1) {
-                string localPart = address.Substring(0, atIndex);
-                string domainPart = address.Substring(atIndex + 1);
-
-                // Basic domain hygiene: must contain a dot, not start/end with dot or hyphen, no spaces
-                bool hasDot = domainPart.Contains('.');
-                bool validDomainEdges = !domainPart.StartsWith(".") && !domainPart.EndsWith(".") && 
-                                        !domainPart.StartsWith("-") && !domainPart.EndsWith("-");
-                bool noSpaces = !address.Contains(' ') && !address.Contains('\t');
-
-                if (hasDot && validDomainEdges && noSpaces) {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        #endregion
 
         #region method Reset
 
