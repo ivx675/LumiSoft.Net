@@ -11,12 +11,12 @@ namespace POP3_Client_Console
     {
         static async Task Main(string[] args)
         {
-            string host     = "";
+            string host     = "pop.gmail.com";
             int    port     = 995;
             bool   ssl      = true;
             bool   tls      = false;
-            string userName = "";
-            string password = "";
+            string userName = "ivar.lumi@gmail.com";
+            string password = "fvffcbygulnskvps";
 
             try{
                 using(var pop3Client = new POP3_Client()){
@@ -91,11 +91,11 @@ namespace POP3_Client_Console
 
                     var msgList = await pop3Client.ListAsync();
                     foreach(var msgInfo in msgList){
-                        MemoryStream ms = new MemoryStream();
+                        using MemoryStream ms = new MemoryStream();
                         await pop3Client.TopAsync(msgInfo.MessageNumber,0,ms,int.MaxValue);
                         ms.Position = 0;
 
-                        Mail_Message header = Mail_Message.ParseFromStream(ms);
+                        Mail_Message header = Mail_Message.ParseFromStream(ms,true,false);
                         Console.WriteLine($"Message SeqNo: {msgInfo.MessageNumber} InternalDate: {header.Date} Subject: {header.Subject}");
                     }
                     

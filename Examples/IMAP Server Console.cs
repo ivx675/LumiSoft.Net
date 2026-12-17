@@ -120,8 +120,8 @@ namespace IMAP_Server_Console
             };
 
             // Add SASL plain authentication.
-            var sasPlain = new AUTH_SASL_ServerMechanism_Plain(true);
-            sasPlain.Authenticate += (s,eArgs) => { 
+            var sasPlain = new AUTH_SASL_Server_Plain(true);
+            sasPlain.AuthenticateAsync += async (eArgs) => { 
                 if(eArgs.UserName == "test" && eArgs.Password == "1234"){
                     eArgs.IsAuthenticated = true;
                 }
@@ -325,22 +325,6 @@ namespace IMAP_Server_Console
 
             #endregion
 
-            #region GetQuotaRootAsync
-
-            // Raised when a GETQUOTAROOT command is received.
-            e.Session.GetQuotaRootAsync += async (eArgsGetQuotaRoot) => {
-                if(string.Equals("Inbox",eArgsGetQuotaRoot.Folder,StringComparison.OrdinalIgnoreCase)){
-                    eArgsGetQuotaRoot.QuotaRootResponse = new IMAP_r_u_QuotaRoot(eArgsGetQuotaRoot.Folder,[""]);
-                    eArgsGetQuotaRoot.QuotaResponses.Add(new IMAP_r_u_Quota("",[new IMAP_t_Quota_Entry("STORAGE",0,100000)]));
-                    eArgsGetQuotaRoot.Response = new IMAP_r_ServerStatus(eArgsGetQuotaRoot.Response.CommandTag,"OK","GETQUOTAROOT completed.");
-                }
-                else{
-                    eArgsGetQuotaRoot.Response = new IMAP_r_ServerStatus(eArgsGetQuotaRoot.Response.CommandTag,"NO","No such mailbox.");
-                }
-            };
-
-            #endregion
-
             #region AppendBeginAsync AppendCancelAsync AppendCompleteAsync
 
             // Raised when a APPEND command starts processing.
@@ -360,7 +344,7 @@ namespace IMAP_Server_Console
                 m_InboxVersion = DateTime.Now.Ticks;
                 var stream = (MemoryStream)eArgsAppendComplete.Stream;
 
-                Mail_Message message = Mail_Message.ParseFromByte(stream.ToArray());
+                Mail_Message message = Mail_Message.ParseFromByteArray(stream.ToArray());
                 m_pMessages.Add(
                     new MemoryMessage(
                         DateTime.Now.Ticks,
@@ -380,6 +364,22 @@ namespace IMAP_Server_Console
                 );
 
                 eArgsAppendComplete.Stream.Dispose();
+            };
+
+            #endregion
+
+            #region GetQuotaRootAsync
+
+            // Raised when a GETQUOTAROOT command is received.
+            e.Session.GetQuotaRootAsync += async (eArgsGetQuotaRoot) => {
+                if(string.Equals("Inbox",eArgsGetQuotaRoot.Folder,StringComparison.OrdinalIgnoreCase)){
+                    eArgsGetQuotaRoot.QuotaRootResponse = new IMAP_r_u_QuotaRoot(eArgsGetQuotaRoot.Folder,[""]);
+                    eArgsGetQuotaRoot.QuotaResponses.Add(new IMAP_r_u_Quota("",[new IMAP_t_Quota_Entry("STORAGE",0,100000)]));
+                    eArgsGetQuotaRoot.Response = new IMAP_r_ServerStatus(eArgsGetQuotaRoot.Response.CommandTag,"OK","GETQUOTAROOT completed.");
+                }
+                else{
+                    eArgsGetQuotaRoot.Response = new IMAP_r_ServerStatus(eArgsGetQuotaRoot.Response.CommandTag,"NO","No such mailbox.");
+                }
             };
 
             #endregion
@@ -484,7 +484,7 @@ namespace IMAP_Server_Console
                             // when message is stored to mailbox and cache value.
 
                             MemoryMessage m = m_pMessages.First(x => x.Uid == message.UID);
-                            Mail_Message mailMessage = Mail_Message.ParseFromByte(m.Message);
+                            Mail_Message mailMessage = Mail_Message.ParseFromByteArray(m.Message);
                             envelope = IMAP_t_Envelope.FromMessage(mailMessage);
                         }
 
@@ -493,7 +493,7 @@ namespace IMAP_Server_Console
                             // when message is stored to mailbox and cache value.
 
                             MemoryMessage m = m_pMessages.First(x => x.Uid == message.UID);
-                            Mail_Message mailMessage = Mail_Message.ParseFromByte(m.Message);
+                            Mail_Message mailMessage = Mail_Message.ParseFromByteArray(m.Message);
                             bodyStructure = IMAP_t_BodyStructure.FromMessage(mailMessage);
                         }
 

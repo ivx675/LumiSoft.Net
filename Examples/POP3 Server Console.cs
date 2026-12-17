@@ -63,8 +63,8 @@ namespace POP3_Server_Console
             };
 
             // Add SASL plain authentication.
-            var sasPlain = new AUTH_SASL_ServerMechanism_Plain(true);
-            sasPlain.Authenticate += (s,eArgs) => { 
+            var sasPlain = new AUTH_SASL_Server_Plain(true);
+            sasPlain.AuthenticateAsync += async (eArgs) => { 
                 if(eArgs.UserName == "test" && eArgs.Password == "1234"){
                     eArgs.IsAuthenticated = true;
                 }
