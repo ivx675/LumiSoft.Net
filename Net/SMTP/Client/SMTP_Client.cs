@@ -7,6 +7,7 @@ using LumiSoft.Net.Log;
 using LumiSoft.Net.Mail;
 using LumiSoft.Net.MIME;
 using LumiSoft.Net.TCP;
+using System.Globalization;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
@@ -374,7 +375,9 @@ namespace LumiSoft.Net.SMTP.Client
             m_pEsmtpFeatures.Clear();
             m_LocalHostName = hostName;
 
-            await SendCommandLineAsync("EHLO " + hostName + "\r\n",true,cancellationToken);
+            IdnMapping idn = new IdnMapping();
+
+            await SendCommandLineAsync("EHLO " + idn.GetAscii(hostName) + "\r\n",true,cancellationToken);
 
             var smtpResponse = await ReadResponseAsync(cancellationToken);            
             if(smtpResponse.ReplyCode == 250){
@@ -393,7 +396,7 @@ namespace LumiSoft.Net.SMTP.Client
             }
             // EHLO failed, try HELO
             else{
-                await SendCommandLineAsync("HELO " + hostName + "\r\n",true,cancellationToken);
+                await SendCommandLineAsync("HELO " + idn.GetAscii(hostName) + "\r\n",true,cancellationToken);
 
                 smtpResponse = await ReadResponseAsync(cancellationToken);
                 if(smtpResponse.ReplyCode == 250){

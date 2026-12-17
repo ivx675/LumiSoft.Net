@@ -1,6 +1,7 @@
 ﻿using LumiSoft.Net.AUTH;
 using LumiSoft.Net.IO;
 using LumiSoft.Net.TCP;
+using System.Globalization;
 using System.IO;
 using System.Net.Sockets;
 using System.Security.Principal;
@@ -317,7 +318,10 @@ namespace LumiSoft.Net.SMTP.Server
 
                 return;
             }
-             
+
+            IdnMapping idn = new IdnMapping();
+            string ehloHost = idn.GetUnicode(cmdText);
+
             List<SMTP_t_ReplyLine> ehloLines = new List<SMTP_t_ReplyLine>();
             ehloLines.Add(new SMTP_t_ReplyLine(250,Net_Utils.GetLocalHostName(this.LocalHostName)));
             if(Supports(SMTP_ServiceExtensions.PIPELINING)){
@@ -360,7 +364,7 @@ namespace LumiSoft.Net.SMTP.Server
 
             // Raise event EhloAsync.
             if(this.EhloAsync != null){
-                SMTP_e_Ehlo eArgs = new SMTP_e_Ehlo(this,cmdText,response);
+                SMTP_e_Ehlo eArgs = new SMTP_e_Ehlo(this,ehloHost,response);
                 await this.EhloAsync(eArgs);
 
                 response = eArgs.Response;
@@ -409,12 +413,15 @@ namespace LumiSoft.Net.SMTP.Server
                 return;
             }
 
+            IdnMapping idn = new IdnMapping();
+            string ehloHost = idn.GetUnicode(cmdText);
+
             // Create default server response, user can override it in event.
             var response = new SMTP_ServerResponse(220,null,Net_Utils.GetLocalHostName(this.LocalHostName));
 
             // Raise event EhloAsync.
             if(this.HeloAsync != null){
-                SMTP_e_Helo eArgs = new SMTP_e_Helo(this,cmdText,response);
+                SMTP_e_Helo eArgs = new SMTP_e_Helo(this,ehloHost,response);
                 await this.HeloAsync(eArgs);
 
                 response = eArgs.Response;
