@@ -56,8 +56,8 @@ namespace SMTP_Server_Console
             };
 
             // Add SASL plain authentication.
-            var sasPlain = new AUTH_SASL_ServerMechanism_Plain(true);
-            sasPlain.Authenticate += (s,eArgs) => { 
+            var sasPlain = new AUTH_SASL_Server_Plain(true);
+            sasPlain.AuthenticateAsync += async (eArgs) => { 
                 if(eArgs.UserName == "test" && eArgs.Password == "1234"){
                     eArgs.IsAuthenticated = true;
                 }
@@ -90,25 +90,8 @@ namespace SMTP_Server_Console
 
                 // Check non-authetnticated users for PTR(HELO name match) -> SPF -> MX -> domain.
                 if(!eArgsMailFrom.Session.IsAuthenticated && !IsLanOrLocalIp(remoteIP)){
-                    try{
-                        // Run validation
-                        await SMTP_SenderValidator.ValidateAsync(remoteIP,eArgsMailFrom.Session.EhloHost!,eArgsMailFrom.MailFrom.Mailbox);
-            
-                        // If no exception is thrown, validation succeeded (SMTP 250 OK)
-                        eArgsMailFrom.Response = new (250,new SMTP_t_EnhancedStatusCode(2,1,0),"Sender validation PASSED successfully.");
-                    }
-                    catch (SMTP_ValidatorException ex){
-                        // Map to professional SMTP response codes based on IsTemporary flag
-                        if(ex.IsTemporary){
-                            eArgsMailFrom.Response = new (451,new SMTP_t_EnhancedStatusCode(4,3,0),$"Temporary Error (Try Again Later): {ex.ErrorText}");
-                        }
-                        else{
-                            eArgsMailFrom.Response = new (550,new SMTP_t_EnhancedStatusCode(5,7,1),$"Permanent Rejection (Policy Violation): {ex.ErrorText}");
-                        }
-                    }
-                    catch (Exception ex){
-                        eArgsMailFrom.Response = new (554,new SMTP_t_EnhancedStatusCode(5,3,0),$"Unexpected error: {ex.Message}");
-                    }
+                    var result = await SMTP_SenderValidator.ValidateAsync(remoteIP,eArgsMailFrom.Session.EhloHost!,eArgsMailFrom.MailFrom.Address!.ToString());
+                    eArgsMailFrom.Response = result.Response;
                 }
             };
 
