@@ -1,8 +1,7 @@
-﻿using System;
+﻿using LumiSoft.Net.MIME;
+using System;
 using System.Collections.Generic;
 using System.Text;
-
-using LumiSoft.Net.MIME;
 
 namespace LumiSoft.Net.Mail
 {    
@@ -22,8 +21,8 @@ namespace LumiSoft.Net.Mail
     /// </remarks>
     public class Mail_t_Mailbox : Mail_t_Address
     {
-        private string? m_DisplayName = null;
-        private string  m_Address;
+        private string?  m_DisplayName = null;
+        private AddrSpec m_pAddress;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="Mail_t_Mailbox"/> class.
@@ -31,6 +30,9 @@ namespace LumiSoft.Net.Mail
         /// <param name="displayName">The optional display name.</param>
         /// <param name="address">The mailbox address.</param>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="address"/> is <see langword="null"/>.</exception>
+        /// <exception cref="FormatException">
+        /// Thrown if <paramref name="address"/> is not a valid email address.
+        /// </exception>
         public Mail_t_Mailbox(string? displayName,string address)
         {
             if(address == null){
@@ -38,7 +40,7 @@ namespace LumiSoft.Net.Mail
             }
 
             m_DisplayName = displayName;
-            m_Address     = address;
+            m_pAddress    = AddrSpec.Parse(address);
         }
 
         #region static method Parse
@@ -58,23 +60,27 @@ namespace LumiSoft.Net.Mail
 
             MIME_Reader        r      = new MIME_Reader(value);
             Mail_t_MailboxList retVal = new Mail_t_MailboxList();
-            while(true){
-                string? word = r.QuotedReadToDelimiter(new char[]{',','<'});
-                // We processed all data.
-                if(word == null){
-                    throw new ParseException("The specified value is not a valid mailbox.");
-                }
-                // name-addr
-                else if(r.Peek(true) == '<'){
-                    return new Mail_t_Mailbox(word != null ? MIME_Encoding_EncodedWord.DecodeS(TextUtils.UnQuoteString(word.Trim())) : null,r.ReadParenthesized());
-                }
-                // addr-spec
-                else{
-                    return new Mail_t_Mailbox(null,word);
+            try {
+                while(true){
+                    string? word = r.QuotedReadToDelimiter(new char[]{',','<'});
+                    // We processed all data.
+                    if(word == null){
+                        throw new ParseException($"The specified value '{value}' is not a valid mailbox.");
+                    }
+                    // name-addr
+                    else if(r.Peek(true) == '<'){
+                        return new Mail_t_Mailbox(word != null ? MIME_Encoding_EncodedWord.DecodeS(TextUtils.UnQuoteString(word.Trim())) : null,r.ReadParenthesized());
+                    }
+                    // addr-spec
+                    else{
+                        return new Mail_t_Mailbox(null,word);
+                    }
                 }
             }
+            catch {
+            }
 
-            throw new ParseException("The specified value is not a valid mailbox.");
+            throw new ParseException($"The specified value '{value}' is not a valid mailbox.");
         }
 
         #endregion
@@ -99,17 +105,17 @@ namespace LumiSoft.Net.Mail
         public override string ToString(bool utf8)
         {
             if(string.IsNullOrEmpty(m_DisplayName)){
-                return m_Address;
+                return m_pAddress.ToString(utf8);
             }
             else{
                 if(!utf8 && MIME_Encoding_EncodedWord.MustEncode(m_DisplayName)){
-                    return MIME_Encoding_EncodedWord.EncodeS(MIME_EncodedWordEncoding.B,Encoding.UTF8,true,m_DisplayName) + " " + "<" + m_Address + ">";
+                    return MIME_Encoding_EncodedWord.EncodeS(MIME_EncodedWordEncoding.B,Encoding.UTF8,true,m_DisplayName) + " " + "<" + m_pAddress.ToString(utf8) + ">";
                 }
                 else if(System.Text.RegularExpressions.Regex.IsMatch(m_DisplayName,@"[""(),:;<>@\[\\\]]")){
-                    return TextUtils.QuoteString(m_DisplayName) + " " + "<" + m_Address + ">";
+                    return TextUtils.QuoteString(m_DisplayName) + " " + "<" + m_pAddress.ToString(utf8) + ">";
                 }
                 else{
-                    return m_DisplayName + " " + "<" + m_Address + ">";
+                    return m_DisplayName + " " + "<" + m_pAddress.ToString(utf8) + ">";
                 }
             }
         }
@@ -128,27 +134,23 @@ namespace LumiSoft.Net.Mail
         }
 
         /// <summary>
-        /// Gets the mailbox address.
+        /// Gets the email address.
         /// </summary>
         public string Address
         {
-            get{ return m_Address; }
+            get{ return m_pAddress.ToString(); }
         }
 
         /// <summary>
-        /// Gets the local part of the mailbox address.
+        /// Gets the local part of the email address.
         /// </summary>
         public string LocalPart
         {
-            get{ 
-                string[] localpart_domain = m_Address.Split('@');
-
-                return localpart_domain[0]; 
-            }
+            get{ return m_pAddress.LocalPart; }
         }
 
         /// <summary>
-        /// Gets the domain part of the mailbox address.
+        /// Gets the domain part of the email address.
         /// </summary>
         /// <remarks>
         /// Returns an empty string when the address does not contain exactly
@@ -156,16 +158,7 @@ namespace LumiSoft.Net.Mail
         /// </remarks>
         public string Domain
         {
-            get{ 
-                string[] localpart_domain = m_Address.Split('@');
-
-                if(localpart_domain.Length == 2){
-                    return localpart_domain[1]; 
-                }
-                else{
-                    return "";
-                }
-            }
+            get{ return m_pAddress.Domain; }
         }
 
         #endregion
