@@ -1,29 +1,26 @@
 using LumiSoft.Net.Log;
-using LumiSoft.Net.SMTP.Server;
-using System;
-using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
-using System.Text;
-using System.Threading;
 
 namespace LumiSoft.Net.TCP
-{    
+{
     /// <summary>
     /// This class implements generic TCP session based server.
     /// </summary>
-    public class TCP_Server<T> : IDisposable where T : TCP_ServerSession,new()
+    public class TCP_Server<T> : IDisposable,IAsyncDisposable where T : TCP_ServerSession,new()
     {
-        private bool                     m_IsDisposed           = false;
-        private bool                     m_IsRunning            = false;
+        private volatile bool            m_IsDisposed           = false;
+        private volatile bool            m_IsRunning            = false;
+        private readonly SemaphoreSlim   m_pLifecycleLock       = new(1,1);
         private TCP_ServerEndpoint[]     m_pListenEndpoints     = [];
         private long                     m_MaxConnections       = 0;
-        private long                     m_MaxConnectionsPerIP  = 0; 
+        private long                     m_MaxConnectionsPerIP  = 0;
         private int                      m_SessionIdleTimeout   = 100;
         private Logger?                  m_pLogger              = null;
         private DateTime                 m_StartTime;
         private long                     m_ConnectionsProcessed = 0;
         private List<Socket>             m_pListeningSockets;
+        private List<Task>               m_pAcceptTasks;
         private TCP_SessionCollection<T> m_pSessions;
         private Timer                    m_pTimer_IdleTimeout;
 
@@ -33,6 +30,7 @@ namespace LumiSoft.Net.TCP
         public TCP_Server()
         {
             m_pListeningSockets = new List<Socket>();
+            m_pAcceptTasks = new List<Task>();
             m_pSessions = new TCP_SessionCollection<T>();
 
             m_pTimer_IdleTimeout = new Timer(_ => TimeoutScan(),null,1000,60000);
@@ -45,22 +43,53 @@ namespace LumiSoft.Net.TCP
         /// </summary>
         public void Dispose()
         {
-            if(m_IsDisposed){
-                return;
+            DisposeAsync().AsTask().GetAwaiter().GetResult();
+            GC.SuppressFinalize(this);
+        }
+
+        #endregion
+
+        #region method DisposeAsync
+
+        /// <summary>
+        /// Asynchronously stops the TCP server, waits for all accept loops to exit,
+        /// and releases resources owned by this instance.
+        /// Existing client sessions are not explicitly terminated.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous dispose operation.</returns>
+        public async ValueTask DisposeAsync()
+        {
+            bool raiseStopped = false;
+
+            await m_pLifecycleLock.WaitAsync().ConfigureAwait(false);
+            try{
+                if(m_IsDisposed){
+                    return;
+                }
+
+                m_IsDisposed = true;
+
+                if(m_IsRunning){
+                    await StopCoreAsync().ConfigureAwait(false);
+                    raiseStopped = true;
+                }
+
+                m_pTimer_IdleTimeout.Dispose();
             }
-            if(m_IsRunning){
+            finally{
+                m_pLifecycleLock.Release();
+            }
+
+            if(raiseStopped){
                 try{
-                    Stop();
+                    OnStopped();
                 }
                 catch{
                 }
             }
-            m_IsDisposed = true;
-
-            m_pTimer_IdleTimeout.Dispose();
 
             // We must call disposed event before we release events.
-            try {
+            try{
                 OnDisposed();
             }
             catch{
@@ -68,97 +97,265 @@ namespace LumiSoft.Net.TCP
             }
 
             // Release all events.
-            this.Started  = null;
-            this.Stopped  = null;
-            this.Disposed = null;
-            this.Error    = null;
+            this.Started             = null;
+            this.Stopped             = null;
+            this.Disposed            = null;
+            this.Error               = null;
+            this.SessionCreatedAsync = null;
+
+            GC.SuppressFinalize(this);
         }
 
         #endregion
 
 
-        #region method Start
+        #region Obsolete method Start
 
         /// <summary>
-        /// Starts the TCP server if it is not already running. Initializes runtime
-        /// state, records the start time, and begins accepting incoming connections
-        /// on all configured IPv4/IPv6 bindings. Each binding launches its own
-        /// asynchronous accept loop. If startup succeeds, the <see cref="OnStarted"/>
-        /// callback is raised.
+        /// Starts the TCP server.
         /// </summary>
+        /// <remarks>
+        /// This synchronous method is maintained for backward compatibility.
+        /// Use <see cref="StartAsync"/> for new implementations.
+        /// </remarks>
+        [Obsolete("This method will be removed in a future version. Use StartAsync() instead.")]
         public void Start()
         {
-            if(m_IsDisposed){
-                throw new ObjectDisposedException("TCP_Server");
-            }
-            if(m_IsRunning){
-                return;
-            }
-            m_IsRunning = true;
+            StartAsync().GetAwaiter().GetResult();
+        }
 
-            m_StartTime = DateTime.Now;
-            m_ConnectionsProcessed = 0;
+        #endregion
 
+        #region method StartAsync
+
+        /// <summary>
+        /// Asynchronously starts the TCP server if it is not already running.
+        /// Initializes runtime state, records the start time, and begins accepting
+        /// incoming connections on all configured IPv4/IPv6 bindings.
+        /// Each binding launches its own asynchronous accept loop.
+        /// If startup completes, the <see cref="OnStarted"/> callback is raised.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous start operation.</returns>
+        /// <exception cref="ObjectDisposedException">
+        /// Thrown when the server has been disposed.
+        /// </exception>
+        public async Task StartAsync()
+        {
+            List<Exception> errors = new();
+
+            await m_pLifecycleLock.WaitAsync().ConfigureAwait(false);
             try{
-                foreach(TCP_ServerEndpoint ep in m_pListenEndpoints){
-                    if(ep.IPEndPoint.AddressFamily == AddressFamily.InterNetwork || ep.IPEndPoint.AddressFamily == AddressFamily.InterNetworkV6){
-                        _= AcceptConnectionLoopAsync(ep);
-                    }
+                if(m_IsDisposed){
+                    throw new ObjectDisposedException("TCP_Server");
                 }
+                if(m_IsRunning){
+                    return;
+                }
+
+                StartCore(errors);
             }
-            catch(Exception x){
+            finally{
+                m_pLifecycleLock.Release();
+            }
+
+            foreach(Exception x in errors){
                 OnError(x);
             }
 
             OnStarted();
         }
-                
+
         #endregion
 
-        #region method Stop
+        #region method StartCore
 
         /// <summary>
-        /// Stops the TCP server if it is currently running. Marks the server as
-        /// inactive, disposes all active listening sockets to stop accepting new
-        /// connections and raises the <see cref="OnStopped"/>
-        /// callback. Existing client sessions continue running until they exit
-        /// naturally or are closed by timeout logic.
+        /// Initializes listening sockets and starts their asynchronous accept loops.
+        /// The caller must hold the lifecycle semaphore.
         /// </summary>
-        public void Stop()
+        /// <param name="errors">Collection receiving startup errors.</param>
+        private void StartCore(List<Exception> errors)
         {
-            if(!m_IsRunning){
-                return;
-            }
-            m_IsRunning = false;
+            m_StartTime = DateTime.Now;
+            Interlocked.Exchange(ref m_ConnectionsProcessed,0);
 
-            // Dispose all listeining sockets.
-            foreach(Socket socket in m_pListeningSockets){
+            m_IsRunning = true;
+
+            foreach(TCP_ServerEndpoint ep in m_pListenEndpoints){
+                if(ep.IPEndPoint.AddressFamily != AddressFamily.InterNetwork &&
+                   ep.IPEndPoint.AddressFamily != AddressFamily.InterNetworkV6){
+                    continue;
+                }
+
+                Socket? listener = null;
+
                 try{
-                    socket.Dispose();
+                    listener = new Socket(
+                        ep.IPEndPoint.AddressFamily,
+                        SocketType.Stream,
+                        ProtocolType.Tcp
+                    );
+
+                    if(ep.IPEndPoint.AddressFamily == AddressFamily.InterNetworkV6){
+                        listener.DualMode = false;
+                    }
+
+                    listener.Bind(ep.IPEndPoint);
+                    listener.Listen(backlog:500);
+
+                    m_pListeningSockets.Add(listener);
+
+                    Socket listeningSocket = listener;
+                    m_pAcceptTasks.Add(Task.Run(
+                        () => AcceptConnectionLoopAsync(listeningSocket,ep)
+                    ));
                 }
                 catch(Exception x){
-                    OnError(x);
+                    listener?.Dispose();
+                    m_pListeningSockets.Remove(listener!);
+
+                    errors.Add(x);
                 }
             }
-            m_pListeningSockets.Clear();
+        }
+
+        #endregion
+
+
+        #region Obsolete method Stop
+
+        /// <summary>
+        /// Stops the TCP server.
+        /// </summary>
+        /// <remarks>
+        /// This synchronous method is maintained for backward compatibility.
+        /// Use <see cref="StopAsync"/> for new implementations.
+        /// </remarks>
+        [Obsolete("This method will be removed in a future version. Use StopAsync() instead.")]
+        public void Stop()
+        {
+            StopAsync().GetAwaiter().GetResult();
+        }
+
+        #endregion
+
+        #region method StopAsync
+
+        /// <summary>
+        /// Asynchronously stops the TCP server if it is currently running.
+        /// Closes all listening sockets and waits until every accept loop has exited.
+        /// Existing client sessions continue running until they exit naturally
+        /// or are closed by timeout logic.
+        /// </summary>
+        /// <returns>A task that completes when all accept loops have exited.</returns>
+        public async Task StopAsync()
+        {
+            await m_pLifecycleLock.WaitAsync().ConfigureAwait(false);
+            try{
+                if(!m_IsRunning){
+                    return;
+                }
+
+                await StopCoreAsync().ConfigureAwait(false);
+            }
+            finally{
+                m_pLifecycleLock.Release();
+            }
 
             OnStopped();
         }
 
         #endregion
 
-        #region method Restart
+        #region method StopCoreAsync
 
         /// <summary>
-        /// Restarts the TCP server by stopping the current instance and starting
-        /// it again. If the server is not running, this method simply performs a
-        /// fresh start. Any existing listening sockets are closed and new accept
-        /// loops are initialized.
+        /// Stops accepting new connections and waits until all accept loops have exited.
+        /// The caller must hold the lifecycle semaphore.
         /// </summary>
+        /// <returns>A task that completes when all accept loops have exited.</returns>
+        private async Task StopCoreAsync()
+        {
+            m_IsRunning = false;
+
+            // Close listening sockets to interrupt pending AcceptAsync calls.
+            foreach(Socket socket in m_pListeningSockets){
+                socket.Dispose();
+            }
+
+            // Wait until all accept loops have exited.
+            try{
+                await Task.WhenAll(m_pAcceptTasks).ConfigureAwait(false);
+            }
+            finally{
+                m_pAcceptTasks.Clear();
+                m_pListeningSockets.Clear();
+            }
+        }
+
+        #endregion
+
+
+        #region Obsolete method Restart
+
+        /// <summary>
+        /// Restarts the TCP server.
+        /// </summary>
+        /// <remarks>
+        /// This synchronous method is maintained for backward compatibility.
+        /// Use <see cref="RestartAsync"/> for new implementations.
+        /// </remarks>
+        [Obsolete("This method will be removed in a future version. Use RestartAsync() instead.")]
         public void Restart()
         {
-            Stop();
-            Start();
+            RestartAsync().GetAwaiter().GetResult();
+        }
+
+        #endregion
+
+        #region method RestartAsync
+
+        /// <summary>
+        /// Asynchronously restarts the TCP server by stopping the current instance
+        /// and starting it again. If the server is not running, performs a fresh start.
+        /// The entire restart operation is synchronized to prevent concurrent
+        /// lifecycle operations from interfering with it.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous restart operation.</returns>
+        /// <exception cref="ObjectDisposedException">
+        /// Thrown when the server has been disposed.
+        /// </exception>
+        public async Task RestartAsync()
+        {
+            bool raiseStopped = false;
+            List<Exception> errors = new();
+
+            await m_pLifecycleLock.WaitAsync().ConfigureAwait(false);
+            try{
+                if(m_IsDisposed){
+                    throw new ObjectDisposedException("TCP_Server");
+                }
+
+                if(m_IsRunning){
+                    await StopCoreAsync().ConfigureAwait(false);
+                    raiseStopped = true;
+                }
+
+                StartCore(errors);
+            }
+            finally{
+                m_pLifecycleLock.Release();
+            }
+
+            if(raiseStopped){
+                OnStopped();
+            }
+
+            foreach(Exception x in errors){
+                OnError(x);
+            }
+
+            OnStarted();
         }
 
         #endregion
@@ -170,7 +367,8 @@ namespace LumiSoft.Net.TCP
         /// Is called when new incoming session and server maximum allowed connections exceeded.
         /// </summary>
         /// <param name="session">Incoming session.</param>
-        /// <remarks>This method allows inhereted classes to report error message to connected client.
+        /// <remarks>
+        /// This method allows inherited classes to report error message to connected client.
         /// Session will be disconnected after this method completes.
         /// </remarks>
         protected virtual void OnMaxConnectionsExceeded(T session)
@@ -185,7 +383,8 @@ namespace LumiSoft.Net.TCP
         /// Is called when new incoming session and server maximum allowed connections per connected IP exceeded.
         /// </summary>
         /// <param name="session">Incoming session.</param>
-        /// <remarks>This method allows inhereted classes to report error message to connected client.
+        /// <remarks>
+        /// This method allows inherited classes to report error message to connected client.
         /// Session will be disconnected after this method completes.
         /// </remarks>
         protected virtual void OnMaxConnectionsPerIPExceeded(T session)
@@ -197,53 +396,57 @@ namespace LumiSoft.Net.TCP
 
         #region method AcceptConnectionLoopAsync
 
-        private async Task AcceptConnectionLoopAsync(TCP_ServerEndpoint ep)
+        /// <summary>
+        /// Accepts incoming connections on the specified listening socket until
+        /// the server is stopped or the listening socket is closed.
+        /// </summary>
+        private async Task AcceptConnectionLoopAsync(Socket listener,TCP_ServerEndpoint ep)
         {
-            Socket? listener = null;
-            try{            
-                listener = new(ep.IPEndPoint.AddressFamily,SocketType.Stream,ProtocolType.Tcp);
-                if(ep.IPEndPoint.AddressFamily == AddressFamily.InterNetworkV6){
-                    listener.DualMode = false;
-                }
-                listener.Bind(ep.IPEndPoint);
-                listener.Listen(backlog:500);
-
-                lock (m_pListeningSockets) { 
-                    m_pListeningSockets.Add(listener); 
-                }
-    
+            try{
                 while(m_IsRunning){
                     try{
-                        Socket clientSocket = await listener.AcceptAsync();
+                        Socket clientSocket = await listener.AcceptAsync().ConfigureAwait(false);
+
+                        // Server may have stopped while AcceptAsync was pending.
+                        if(!m_IsRunning){
+                            clientSocket.Dispose();
+                            break;
+                        }
+
                         clientSocket.NoDelay = true;
 
                         _ = ProcessConnectionAsync(clientSocket,ep);
                     }
-                    catch(Exception x){
-                        if(m_IsRunning){
-                            OnError(x);
-                        }
+                    catch(ObjectDisposedException){
+                        // Listening socket has been closed.
+                        break;
                     }
-                }
-            }
-            catch(Exception x){
-                if(m_IsRunning){
-                    OnError(x);
+                    catch(Exception x){
+                        if(!m_IsRunning){
+                            break;
+                        }
+
+                        // Do not block the accept loop on user-provided error handlers.
+                        // StopAsync may be waiting for this loop to exit.
+                        _ = Task.Run(() => {
+                            try{
+                                OnError(x);
+                            }
+                            catch{
+                                // Prevent user event handler exceptions from escaping.
+                            }
+                        });
+                    }
                 }
             }
             finally{
-                lock (m_pListeningSockets) { 
-                    if(listener != null) {
-                        m_pListeningSockets.Remove(listener);
-                    }
-                }
-                listener?.Dispose();
+                listener.Dispose();
             }
         }
 
         #endregion
 
-        #region method ProcessConnection
+        #region method ProcessConnectionAsync
 
         private async Task ProcessConnectionAsync(Socket socket,TCP_ServerEndpoint ep)
         {
@@ -255,7 +458,7 @@ namespace LumiSoft.Net.TCP
             }
 
             Interlocked.Increment(ref m_ConnectionsProcessed);
-                                
+
             try{
                 T session = new T();
                 session.Init(this,socket,ep.HostName,ep.TlsMode == TCP_ServerTlsMode.Implicit,ep.Certificate);
@@ -272,17 +475,18 @@ namespace LumiSoft.Net.TCP
                 }
                 // Start processing new session.
                 else{
-                    session.Disposing += new EventHandler(delegate(object? sender,EventArgs e){                        
+                    session.Disposing += new EventHandler(delegate(object? sender,EventArgs e){
                         m_pSessions.Remove(session);
                     });
+
                     m_pSessions.Add(session);
 
                     // Raise session created event.
-                    if (this.SessionCreatedAsync != null) {
-                        await this.SessionCreatedAsync(new TCP_Server_e_SessionCreated<T>(session));
+                    if(this.SessionCreatedAsync != null){
+                        await this.SessionCreatedAsync(new TCP_Server_e_SessionCreated<T>(session)).ConfigureAwait(false);
                     }
 
-                    await session.StartIAsync();
+                    await session.StartIAsync().ConfigureAwait(false);
                 }
             }
             catch(Exception x){
@@ -306,25 +510,25 @@ namespace LumiSoft.Net.TCP
         /// </remarks>
         private void TimeoutScan()
         {
-            if (m_IsDisposed || !m_IsRunning || m_SessionIdleTimeout <= 0) {
+            if(m_IsDisposed || !m_IsRunning || m_SessionIdleTimeout <= 0){
                 return;
             }
 
-            try {
+            try{
                 DateTime cutoffTime = DateTime.Now.AddSeconds(-m_SessionIdleTimeout);
 
-                foreach (T session in m_pSessions.ToArray()) {
-                    try {
-                        if (session.TcpStream.LastActivity < cutoffTime) {
+                foreach(T session in m_pSessions.ToArray()){
+                    try{
+                        if(session.TcpStream.LastActivity < cutoffTime){
                             session.OnTimeoutI();
                         }
                     }
-                    catch {
+                    catch{
                         // Ignore individual session errors (e.g., session already disposed mid-scan).
                     }
                 }
             }
-            catch (Exception x) {
+            catch(Exception x){
                 OnError(x);
             }
         }
@@ -353,7 +557,7 @@ namespace LumiSoft.Net.TCP
         {
             get{ return m_IsRunning; }
         }
-                
+
         /// <summary>
         /// Gets or sets the TCP server listening endpoints. Each endpoint defines an
         /// advertised hostname, bind IP address, port, and TLS configuration used by
@@ -376,7 +580,7 @@ namespace LumiSoft.Net.TCP
                     throw new ObjectDisposedException(this.GetType().Name);
                 }
 
-                return m_pListenEndpoints; 
+                return m_pListenEndpoints;
             }
 
             set{
@@ -389,7 +593,7 @@ namespace LumiSoft.Net.TCP
 
                 m_pListenEndpoints = value;
             }
-        }        
+        }
 
         /// <summary>
         /// Gets or sets the maximum number of concurrent connections the server allows.
@@ -407,8 +611,8 @@ namespace LumiSoft.Net.TCP
                 if(m_IsDisposed){
                     throw new ObjectDisposedException("TCP_Server");
                 }
-                
-                return m_MaxConnections; 
+
+                return m_MaxConnections;
             }
 
             set{
@@ -425,7 +629,7 @@ namespace LumiSoft.Net.TCP
 
         /// <summary>
         /// Gets or sets the maximum number of concurrent connections allowed from a
-        /// single IP address. A value of <c>0</c> means no per‑IP limit is enforced.
+        /// single IP address. A value of <c>0</c> means no per-IP limit is enforced.
         /// </summary>
         /// <exception cref="ObjectDisposedException">
         /// Thrown when this property is accessed after the server has been disposed.
@@ -435,12 +639,12 @@ namespace LumiSoft.Net.TCP
         /// </exception>
         public long MaxConnectionsPerIP
         {
-            get{ 
+            get{
                 if(m_IsDisposed){
                     throw new ObjectDisposedException("TCP_Server");
                 }
-                
-                return m_MaxConnectionsPerIP; 
+
+                return m_MaxConnectionsPerIP;
             }
 
             set{
@@ -468,12 +672,12 @@ namespace LumiSoft.Net.TCP
         /// </exception>
         public int SessionIdleTimeout
         {
-            get{ 
+            get{
                 if(m_IsDisposed){
                     throw new ObjectDisposedException("TCP_Server");
                 }
-                
-                return m_SessionIdleTimeout; 
+
+                return m_SessionIdleTimeout;
             }
 
             set{
@@ -497,20 +701,20 @@ namespace LumiSoft.Net.TCP
         /// </exception>
         public Logger? Logger
         {
-            get{ 
+            get{
                 if(m_IsDisposed){
                     throw new ObjectDisposedException(this.GetType().Name);
                 }
 
-                return m_pLogger; 
+                return m_pLogger;
             }
 
-            set{ 
+            set{
                 if(m_IsDisposed){
                     throw new ObjectDisposedException(this.GetType().Name);
                 }
 
-                m_pLogger = value; 
+                m_pLogger = value;
             }
         }
 
@@ -539,10 +743,10 @@ namespace LumiSoft.Net.TCP
                     throw new InvalidOperationException("TCP server is not running.");
                 }
 
-                return m_StartTime; 
+                return m_StartTime;
             }
         }
-                
+
         /// <summary>
         /// Gets the total number of connections the server has processed since it was
         /// started.
@@ -555,7 +759,7 @@ namespace LumiSoft.Net.TCP
         /// </exception>
         public long ConnectionsProcessed
         {
-            get{ 
+            get{
                 if(m_IsDisposed){
                     throw new ObjectDisposedException("TCP_Server");
                 }
@@ -563,7 +767,7 @@ namespace LumiSoft.Net.TCP
                     throw new InvalidOperationException("TCP server is not running.");
                 }
 
-                return m_ConnectionsProcessed; 
+                return Interlocked.Read(ref m_ConnectionsProcessed);
             }
         }
 
@@ -581,20 +785,21 @@ namespace LumiSoft.Net.TCP
         /// </exception>
         public TCP_SessionCollection<T> Sessions
         {
-            get{ 
+            get{
                 if(m_IsDisposed){
                     throw new ObjectDisposedException("TCP_Server");
                 }
 
-                return m_pSessions; 
+                return m_pSessions;
             }
         }
-
 
         /// <summary>
         /// Gets local listening IP end points.
         /// </summary>
-        /// <exception cref="ObjectDisposedException">Is raised when this object is disposed and this property is accessed.</exception>
+        /// <exception cref="ObjectDisposedException">
+        /// Is raised when this object is disposed and this property is accessed.
+        /// </exception>
         internal IPEndPoint[] LocalEndPoints
         {
             get{
@@ -603,6 +808,7 @@ namespace LumiSoft.Net.TCP
                 }
 
                 List<IPEndPoint> retVal = new List<IPEndPoint>();
+
                 foreach(TCP_ServerEndpoint bind in this.ListenEndpoints){
                     if(bind.IP.Equals(IPAddress.Any)){
                         foreach(IPAddress ip in System.Net.Dns.GetHostAddresses("")){
@@ -624,18 +830,23 @@ namespace LumiSoft.Net.TCP
                         }
                     }
                 }
-            
+
                 return retVal.ToArray();
             }
         }
 
         #endregion
 
+
         #region Events Implementation
 
         /// <summary>
-        /// This event is raised when TCP server has started.
+        /// Occurs when the TCP server has started.
         /// </summary>
+        /// <remarks>
+        /// This event is raised synchronously after the start operation completes.
+        /// Event handlers are invoked outside the lifecycle synchronization lock.
+        /// </remarks>
         public event EventHandler? Started = null;
 
         #region method OnStarted
@@ -645,16 +856,20 @@ namespace LumiSoft.Net.TCP
         /// </summary>
         protected void OnStarted()
         {
-            if(this.Started != null){
-                this.Started(this,new EventArgs());
-            }
+            this.Started?.Invoke(this,EventArgs.Empty);
         }
 
         #endregion
 
         /// <summary>
-        /// This event is raised when TCP server has stopped.
+        /// Occurs when the TCP server has stopped.
         /// </summary>
+        /// <remarks>
+        /// This event is raised synchronously after all listening sockets have been
+        /// closed and their accept loops have exited.
+        /// Existing client sessions may remain active.
+        /// Event handlers are invoked outside the lifecycle synchronization lock.
+        /// </remarks>
         public event EventHandler? Stopped = null;
 
         #region method OnStopped
@@ -664,16 +879,19 @@ namespace LumiSoft.Net.TCP
         /// </summary>
         protected void OnStopped()
         {
-            if(this.Stopped != null){
-                this.Stopped(this,new EventArgs());
-            }
+            this.Stopped?.Invoke(this,EventArgs.Empty);
         }
 
         #endregion
 
         /// <summary>
-        /// This event is raised when TCP server has disposed.
+        /// Occurs when the TCP server has been disposed.
         /// </summary>
+        /// <remarks>
+        /// This event is raised synchronously after the server has stopped and its
+        /// internal resources have been released.
+        /// Exceptions thrown by event handlers are suppressed.
+        /// </remarks>
         public event EventHandler? Disposed = null;
 
         #region method OnDisposed
@@ -683,9 +901,7 @@ namespace LumiSoft.Net.TCP
         /// </summary>
         protected void OnDisposed()
         {
-            if(this.Disposed != null){
-                this.Disposed(this,new EventArgs());
-            }
+            this.Disposed?.Invoke(this,EventArgs.Empty);
         }
 
         #endregion
@@ -693,17 +909,21 @@ namespace LumiSoft.Net.TCP
         /// <summary>
         /// Occurs when a new TCP session has been created. This asynchronous event is
         /// raised immediately after the session object is constructed but before any
-        /// protocol‑specific processing begins.
+        /// protocol-specific processing begins.
         /// </summary>
         /// <remarks>
-        /// Handlers may perform initialization, logging, or session‑level configuration.
+        /// Handlers may perform initialization, logging, or session-level configuration.
         /// The event argument provides access to the newly created session instance.
         /// </remarks>
         public event Func<TCP_Server_e_SessionCreated<T>,Task>? SessionCreatedAsync = null;
-                        
+
         /// <summary>
-        /// This event is raised when TCP server has unknown unhandled error.
+        /// Occurs when an unhandled server error is reported.
         /// </summary>
+        /// <remarks>
+        /// Event handlers are invoked synchronously on the thread reporting the error.
+        /// Errors originating from accept loops may be reported on a separate task.
+        /// </remarks>
         public event ErrorEventHandler? Error = null;
 
         #region method OnError
@@ -714,14 +934,11 @@ namespace LumiSoft.Net.TCP
         /// <param name="x">Exception happened.</param>
         private void OnError(Exception x)
         {
-            if(this.Error != null){
-                this.Error(this,new Error_EventArgs(x,new System.Diagnostics.StackTrace()));
-            }
+            this.Error?.Invoke(this,new Error_EventArgs(x,new System.Diagnostics.StackTrace()));
         }
 
         #endregion
 
         #endregion
-
     }
 }
