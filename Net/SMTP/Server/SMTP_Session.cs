@@ -3,6 +3,7 @@ using LumiSoft.Net.IO;
 using LumiSoft.Net.TCP;
 using System.Globalization;
 using System.IO;
+using System.Net;
 using System.Net.Sockets;
 using System.Security.Principal;
 using System.Text;
@@ -1578,7 +1579,11 @@ namespace LumiSoft.Net.SMTP.Server
 
             ArgumentNullException.ThrowIfNull(this.RemoteEndPoint);
 
-            LumiSoft.Net.Mail.Mail_h_Received received = new LumiSoft.Net.Mail.Mail_h_Received(this.EhloHost!,Net_Utils.GetLocalHostName(this.LocalHostName),DateTime.Now);
+            string hostName = string.IsNullOrEmpty(this.LocalHostName) ? Dns.GetHostName() : this.LocalHostName;
+            IdnMapping idn = new IdnMapping();
+            hostName = idn.GetAscii(hostName);
+
+            LumiSoft.Net.Mail.Mail_h_Received received = new LumiSoft.Net.Mail.Mail_h_Received(this.EhloHost!,hostName,DateTime.Now);
             received.From_TcpInfo = new LumiSoft.Net.Mail.Mail_t_TcpInfo(this.RemoteEndPoint.Address,null);
             received.Via = "TCP";
             if(!this.IsAuthenticated && !this.IsSecureConnection){
