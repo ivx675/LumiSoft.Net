@@ -2,6 +2,7 @@
 using LumiSoft.Net.DNS.Client;
 using LumiSoft.Net.IO;
 using System.Buffers;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -146,8 +147,9 @@ namespace LumiSoft.Net.Mail
             if (string.IsNullOrWhiteSpace(privateKeyPem))
                 throw new ArgumentException("Private key PEM cannot be empty.", nameof(privateKeyPem));
 
-            string normalizedDomain = domain.Trim().ToLowerInvariant();
-            string normalizedSelector = selector.Trim().ToLowerInvariant();
+            IdnMapping idn = new();
+            string normalizedDomain = idn.GetAscii(domain.Trim()).ToLowerInvariant();
+            string normalizedSelector = idn.GetAscii(selector.Trim()).ToLowerInvariant();
             const string algorithm = "rsa-sha256";
 
             long originalPosition = messageStream.CanSeek ? messageStream.Position : -1;
