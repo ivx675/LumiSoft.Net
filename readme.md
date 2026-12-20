@@ -41,7 +41,9 @@ A cross‑platform .NET networking library providing **client and server compone
 - Updated MIME mailbox, address-list, group, and Received header serialization.
 - Improved MIME header parsing and preservation of original serialized values.
 - Added RequiresUtf8 support to identify addresses and headers that cannot be represented using ASCII-compatible encoding, 
-  such as email addresses with Unicode local-parts (jüri@example.com).
+  such as email addresses with Unicode local-parts (jüri@example.com). 
+  Unicode domain names alone do not require UTF-8 because they can be encoded using IDNA (Punycode).
+
 
 
 ### 10.8.0 (17.12.2026)
