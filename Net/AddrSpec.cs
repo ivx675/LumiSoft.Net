@@ -184,35 +184,26 @@ namespace LumiSoft.Net
         #region method ToString
 
         /// <summary>
-        /// Returns the address as a string using the specified UTF-8 serialization mode.
+        /// Returns the address in its serialized form.
         /// </summary>
-        /// <param name="utf8">
-        /// Specifies whether UTF-8 characters are allowed in the serialized address.
-        /// When <see langword="true"/>, Unicode domain names are preserved.
-        /// When <see langword="false"/>, domain names are converted to their
-        /// ASCII-compatible (IDNA) representation.
+        /// <param name="asciiIfPossible">
+        /// Specifies whether ASCII-compatible encoding is preferred.
+        /// When <see langword="true"/>, internationalized domain names are
+        /// encoded using IDNA if the local-part contains only ASCII characters.
+        /// Otherwise, the address is serialized using Unicode.
         /// </param>
         /// <returns>
         /// The formatted address, with the local-part quoted when required.
         /// </returns>
-        /// <exception cref="InvalidOperationException">
-        /// Thrown if <paramref name="utf8"/> is <see langword="false"/> and the
-        /// local-part contains non-ASCII characters that cannot be represented
-        /// without UTF-8 support.
-        /// </exception>
-        public string ToString(bool utf8)
+        public string ToString(bool asciiIfPossible)
         {
-            if (!utf8 && RequiresUtf8) {
-                throw new InvalidOperationException(
-                    $"The email address '{ToString()}' contains a non-ASCII local-part and cannot be serialized without UTF-8 support.");
-            }
             string domain;
 
             if (IsDomainLiteral) {
                 domain = "[" + Domain + "]";
             }
             else {
-                domain = utf8
+                domain = (!asciiIfPossible || this.RequiresUtf8)
                     ? Domain
                     : GetAsciiDomain();
             }
@@ -226,7 +217,7 @@ namespace LumiSoft.Net
         /// <returns>The formatted address.</returns>
         public override string ToString()
         {
-            return ToString(true);
+            return ToString(false);
         }
 
         #endregion

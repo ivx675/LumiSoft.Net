@@ -11,9 +11,6 @@ namespace LumiSoft.Net.MIME
     /// Defined by RFC 2183. Disposition types are case-insensitive.
     ///
     /// <code>
-    /// disposition := &quot;Content-Disposition&quot; &quot;:&quot; disposition-type
-    ///                *(&quot;;&quot; disposition-parm)
-    ///
     ///     disposition := "Content-Disposition" ":" disposition-type *(";" disposition-parm)
     ///
     ///     disposition-type := "inline" / "attachment" / extension-token
@@ -53,7 +50,9 @@ namespace LumiSoft.Net.MIME
         /// </summary>
         /// <param name="dispositionType">The disposition type, such as <c>inline</c> or <c>attachment</c>.</param>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="dispositionType"/> is <see langword="null"/>.</exception>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="dispositionType"/> is empty.</exception>
+        /// <exception cref="ArgumentException">
+        /// Thrown if <paramref name="dispositionType"/> is empty or is not a valid MIME token.
+        /// </exception>
         public MIME_h_ContentDisposition(string dispositionType)
         {
             if(dispositionType == null){
@@ -62,19 +61,14 @@ namespace LumiSoft.Net.MIME
             if(dispositionType == string.Empty){
                 throw new ArgumentException("The disposition type cannot be empty.",nameof(dispositionType));
             }
+            if (!MIME_Reader.IsToken(dispositionType)){
+                throw new ArgumentException("The disposition type must be a valid token.",nameof(dispositionType));
+            }
 
             m_DispositionType = dispositionType;
 
             m_pParameters = new MIME_h_ParameterCollection(this);
             m_IsModified  = true;
-        }
-
-        /// <summary>
-        /// Internal parser constructor.
-        /// </summary>
-        private MIME_h_ContentDisposition()
-        {
-            m_pParameters = new MIME_h_ParameterCollection(this);
         }
 
 
@@ -96,8 +90,6 @@ namespace LumiSoft.Net.MIME
             // We should not have encoded words here, but some email clients do this, so encoded them if any.
             string valueDecoded = MIME_Encoding_EncodedWord.DecodeS(value);
 
-            MIME_h_ContentDisposition retVal = new MIME_h_ContentDisposition();
-            
             string[] name_value = valueDecoded.Split(new char[]{':'},2);
             if(name_value.Length != 2){
                 throw new ParseException("The Content-Disposition header field must contain a field name followed by a colon.");
@@ -108,11 +100,11 @@ namespace LumiSoft.Net.MIME
             if(type == null){
                 throw new ParseException("The Content-Disposition header field is missing a disposition type.");
             }
-            retVal.m_DispositionType = type.Trim();
 
+            MIME_h_ContentDisposition retVal = new MIME_h_ContentDisposition(type.Trim());
             retVal.m_pParameters.Parse(r);
-
             retVal.m_ParseValue = value;
+            retVal.m_IsModified = false;
 
             return retVal;
         }
@@ -123,15 +115,24 @@ namespace LumiSoft.Net.MIME
         #region override method ToString
                 
         /// <summary>
-        /// Returns the serialized <c>Content-Disposition</c> header field.
+        /// Returns the serialized <c>Content-Disposition</c> header field,
+        /// including the terminating CRLF.
         /// </summary>
-        /// <param name="utf8">Specifies whether regenerated header values may contain UTF-8 characters as defined by RFC 6532.</param>
-        /// <param name="reEncode">Specifies whether the header field is regenerated. If <see langword="false"/> and the parsed value is unchanged, its original representation may be returned.</param>
+        /// <param name="encoding">
+        /// Specifies how the header field is encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used,
+        /// ASCII-compatible encoding is preferred, with UTF-8 used when necessary.
+        /// </param>
+        /// <param name="reEncode">
+        /// Specifies whether the header field is regenerated. If
+        /// <see langword="false"/> and the parsed value is unchanged, its original
+        /// representation may be returned.
+        /// </param>
         /// <returns>The serialized header field.</returns>
-        public override string ToString(bool utf8,bool reEncode)
+        public override string ToString(HeaderEncoding encoding,bool reEncode)
         {
             if(m_ParseValue == null || reEncode || this.IsModified){
-                return "Content-Disposition: " + m_DispositionType + m_pParameters.ToString(utf8) + "\r\n";
+                return "Content-Disposition: " + m_DispositionType + m_pParameters.ToString(encoding == HeaderEncoding.Utf8) + "\r\n";
             }
             else{
                 return m_ParseValue;

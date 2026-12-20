@@ -64,13 +64,13 @@ namespace LumiSoft.Net.MIME
         #region method ToStreamAsync
 
         /// <inheritdoc/>
-        internal protected override async Task ToStreamAsync(Stream stream,bool utf8Headers,bool reEncodeHeaders,CancellationToken cancellationToken = default)
+        internal protected override async Task ToStreamAsync(Stream stream,HeaderEncoding encoding,bool reEncodeHeaders,CancellationToken cancellationToken = default)
         {
             if(stream == null) {
                 throw new ArgumentNullException(nameof(stream));
             }
 
-            await m_pMessage.ToStreamAsync(stream,utf8Headers,reEncodeHeaders,cancellationToken);
+            await m_pMessage.ToStreamAsync(stream,encoding,reEncodeHeaders,cancellationToken);
         }
 
         #endregion

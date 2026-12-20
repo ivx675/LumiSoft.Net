@@ -31,16 +31,16 @@ namespace LumiSoft.Net.MIME
         /// </returns>
         public override string ToString()
         {
-            return ToString(true,false);
+            return ToString(HeaderEncoding.Utf8,false);
         }
 
         /// <summary>
         /// Returns the serialized header field, including the terminating CRLF.
         /// </summary>
-        /// <param name="utf8">
-        /// Specifies whether rewritten header fields may contain UTF-8 characters
-        /// as defined by RFC 6532. If <see langword="false"/>, non-ASCII values
-        /// are encoded using the applicable MIME encoding rules.
+        /// <param name="encoding">
+        /// Specifies how the header field is encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used, ASCII-compatible
+        /// encoding is preferred, with UTF-8 used when necessary.
         /// </param>
         /// <param name="reEncode">
         /// Specifies whether the header field is regenerated. If
@@ -48,7 +48,30 @@ namespace LumiSoft.Net.MIME
         /// representation may be returned.
         /// </param>
         /// <returns>The serialized header field.</returns>
-        public abstract string ToString(bool utf8,bool reEncode);
+        public abstract string ToString(HeaderEncoding encoding,bool reEncode);
+
+        /// <summary>
+        /// Returns the serialized header field using the specified UTF-8 mode.
+        /// </summary>
+        /// <param name="utf8">
+        /// Specifies whether UTF-8 encoding is used. When <see langword="false"/>,
+        /// ASCII-compatible encoding is preferred, with UTF-8 used when necessary.
+        /// </param>
+        /// <param name="reEncode">
+        /// Specifies whether the header field is regenerated and re-encoded.
+        /// If <see langword="false"/> and the parsed value is unchanged, its
+        /// original representation may be returned.
+        /// </param>
+        /// <returns>The serialized header field.</returns>
+        /// <remarks>
+        /// This method is obsolete and will be removed in a future version.
+        /// Use <see cref="ToString(HeaderEncoding, bool)"/> instead.
+        /// </remarks>
+        [Obsolete("This method will be removed in a future version. Use ToString(HeaderEncoding, bool) instead.")]
+        public string ToString(bool utf8,bool reEncode)
+        {
+            return ToString(utf8 ? HeaderEncoding.Utf8 : HeaderEncoding.AsciiIfPossible, reEncode);
+        }
 
         #endregion
 
@@ -62,25 +85,36 @@ namespace LumiSoft.Net.MIME
         /// </returns>
         public string ValueToString()
         {
-            return ValueToString(true,false);
+            return ValueToString(HeaderEncoding.Utf8,false);
         }
 
         /// <summary>
-        /// Returns the header field value as a string.
+        /// Returns the serialized header field value as a string.
         /// </summary>
-        /// <param name="utf8Headers">
-        /// Specifies whether rewritten header fields are written as RFC 6532
-        /// UTF-8 headers.
+        /// <param name="encoding">
+        /// Specifies how the header field is encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used, ASCII-compatible
+        /// encoding is preferred, with UTF-8 used when necessary.
         /// </param>
-        /// <param name="reEncodeHeaders">
+        /// <param name="reEncode">
         /// Specifies whether the header field is regenerated and re-encoded.
+        /// If <see langword="false"/> and the parsed value is unchanged, its
+        /// original representation may be returned.
         /// </param>
         /// <returns>
-        /// Returns the serialized header field value.
+        /// The serialized header field value, excluding the field name and
+        /// terminating CRLF.
         /// </returns>
-        public string ValueToString(bool utf8Headers,bool reEncodeHeaders)
+        public string ValueToString(HeaderEncoding encoding, bool reEncode)
         {
-            return ToString(utf8Headers,reEncodeHeaders).Split(new char[]{':'},2)[1].TrimStart();
+            string header = ToString(encoding, reEncode);
+
+            int index = header.IndexOf(':');
+            if (index < 0) {
+                throw new FormatException("The serialized header field does not contain a field name separator.");
+            }
+
+            return header[(index + 1)..].TrimStart(' ', '\t').TrimEnd('\r', '\n');
         }
 
         #endregion
@@ -115,6 +149,17 @@ namespace LumiSoft.Net.MIME
         {
             get;
         }
+
+        /// <summary>
+        /// Gets a value indicating whether the header field cannot be serialized
+        /// using ASCII-compatible encoding.
+        /// </summary>
+        /// <remarks>
+        /// Derived header fields may override this property when their values
+        /// require UTF-8 serialization and cannot be represented using
+        /// ASCII-compatible encoding mechanisms, such as RFC 2047 encoded-words.
+        /// </remarks>
+        public virtual bool RequiresUtf8 => false;
 
         #endregion
 

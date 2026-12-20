@@ -316,7 +316,7 @@ namespace LumiSoft.Net.MIME
         /// Raised when the multipart body is not bound to a MIME entity or the
         /// owner MIME entity does not have a Content-Type header.
         /// </exception>
-        internal protected override async Task ToStreamAsync(Stream stream,bool utf8Headers,bool reEncodeHeaders,CancellationToken cancellationToken = default)
+        internal protected override async Task ToStreamAsync(Stream stream,HeaderEncoding encoding,bool reEncodeHeaders,CancellationToken cancellationToken = default)
         {
             if(stream == null) {
                 throw new ArgumentNullException(nameof(stream));
@@ -367,7 +367,7 @@ namespace LumiSoft.Net.MIME
                     await stream.WriteAsync(Encoding.UTF8.GetBytes("\r\n--" + this.Entity.ContentType.Param_Boundary + "\r\n"), cancellationToken);
                 }
                                 
-                await bodyPart.ToStreamAsync(stream,utf8Headers,reEncodeHeaders,cancellationToken);
+                await bodyPart.ToStreamAsync(stream,encoding,reEncodeHeaders,cancellationToken);
 
                 // Last body part, close boundary.
                 if(i == (m_pBodyParts.Count - 1)){

@@ -58,24 +58,21 @@ namespace LumiSoft.Net.Mail
                 throw new ArgumentNullException(nameof(value));
             }
 
-            MIME_Reader        r      = new MIME_Reader(value);
-            Mail_t_MailboxList retVal = new Mail_t_MailboxList();
+            MIME_Reader r = new MIME_Reader(value);
             try {
-                while(true){
-                    string? word = r.QuotedReadToDelimiter(new char[]{',','<'});
-                    // We processed all data.
-                    if(word == null){
-                        throw new ParseException($"The specified value '{value}' is not a valid mailbox.");
-                    }
-                    // name-addr
-                    else if(r.Peek(true) == '<'){
-                        return new Mail_t_Mailbox(word != null ? MIME_Encoding_EncodedWord.DecodeS(TextUtils.UnQuoteString(word.Trim())) : null,r.ReadParenthesized());
-                    }
-                    // addr-spec
-                    else{
-                        return new Mail_t_Mailbox(null,word);
-                    }
+                string? word = r.QuotedReadToDelimiter(new char[]{',','<'});
+                // We processed all data.
+                if(word == null){
+                    throw new ParseException($"The specified value '{value}' is not a valid mailbox.");
                 }
+                // name-addr
+                else if(r.Peek(true) == '<'){
+                    return new Mail_t_Mailbox(word != null ? MIME_Encoding_EncodedWord.DecodeS(TextUtils.UnQuoteString(word.Trim())) : null,r.ReadParenthesized());
+                }
+                // addr-spec
+                else{
+                    return new Mail_t_Mailbox(null,word);
+                }                
             }
             catch {
             }
@@ -89,33 +86,29 @@ namespace LumiSoft.Net.Mail
         #region method override ToString
 
         /// <summary>
-        /// Returns the mailbox in its default serialized form.
+        /// Returns the mailbox in its serialized mail-header format.
         /// </summary>
+        /// <param name="encoding">
+        /// Specifies how the mailbox is encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used,
+        /// ASCII-compatible encoding is preferred, with UTF-8 used when necessary.
+        /// </param>
         /// <returns>The serialized mailbox.</returns>
-        public override string ToString()
+        public override string ToString(HeaderEncoding encoding)
         {
-            return ToString(true);
-        }
-
-        /// <summary>
-        /// Returns the mailbox in serialized mail-header format.
-        /// </summary>
-        /// <param name="utf8">Specifies whether non-ASCII display-name text may be written as UTF-8. If <see langword="false"/>, RFC 2047 encoded-word encoding is used when required.</param>
-        /// <returns>The serialized mailbox.</returns>
-        public override string ToString(bool utf8)
-        {
+            bool utf8 = (encoding == HeaderEncoding.Utf8 || m_pAddress.RequiresUtf8);
             if(string.IsNullOrEmpty(m_DisplayName)){
-                return m_pAddress.ToString(utf8);
+                return m_pAddress.ToString(!utf8);
             }
             else{
                 if(!utf8 && MIME_Encoding_EncodedWord.MustEncode(m_DisplayName)){
                     return MIME_Encoding_EncodedWord.EncodeS(MIME_EncodedWordEncoding.B,Encoding.UTF8,true,m_DisplayName) + " " + "<" + m_pAddress.ToString(utf8) + ">";
                 }
                 else if(System.Text.RegularExpressions.Regex.IsMatch(m_DisplayName,@"[""(),:;<>@\[\\\]]")){
-                    return TextUtils.QuoteString(m_DisplayName) + " " + "<" + m_pAddress.ToString(utf8) + ">";
+                    return TextUtils.QuoteString(m_DisplayName) + " " + "<" + m_pAddress.ToString(!utf8) + ">";
                 }
                 else{
-                    return m_DisplayName + " " + "<" + m_pAddress.ToString(utf8) + ">";
+                    return m_DisplayName + " " + "<" + m_pAddress.ToString(!utf8) + ">";
                 }
             }
         }
@@ -124,6 +117,19 @@ namespace LumiSoft.Net.Mail
 
 
         #region Properties implementation
+
+        /// <summary>
+        /// Gets a value indicating whether the mailbox address requires UTF-8
+        /// and cannot be serialized using ASCII-only encoding.
+        /// </summary>
+        /// <remarks>
+        /// Returns <see langword="true"/> when the mailbox address contains
+        /// a non-ASCII local-part that cannot be represented without UTF-8.
+        /// </remarks>
+        public override bool RequiresUtf8
+        {
+            get{ return m_pAddress.RequiresUtf8; }
+        }
 
         /// <summary>
         /// Gets the optional display name.
@@ -153,8 +159,7 @@ namespace LumiSoft.Net.Mail
         /// Gets the domain part of the email address.
         /// </summary>
         /// <remarks>
-        /// Returns an empty string when the address does not contain exactly
-        /// one separator between a local part and a domain.
+        /// Internationalized domain names are returned in Unicode form.
         /// </remarks>
         public string Domain
         {

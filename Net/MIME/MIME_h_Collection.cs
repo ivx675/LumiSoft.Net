@@ -132,8 +132,9 @@ namespace LumiSoft.Net.MIME
                 throw new ArgumentNullException(nameof(field));
             }
 
-            m_pFields.Remove(field);
-            m_IsModified = true;
+            if (m_pFields.Remove(field)) {
+                m_IsModified = true;
+            }
         }
 
         #endregion
@@ -307,8 +308,8 @@ namespace LumiSoft.Net.MIME
 
             for(int i=0;i<m_pFields.Count;i++){
                 if(string.Equals(field.Name,m_pFields[i].Name,StringComparison.CurrentCultureIgnoreCase)){
-                    m_pFields.RemoveAt(i);
-                    m_pFields.Insert(i,field);
+                    m_pFields[i] = field;
+                    m_IsModified = true;
 
                     return;
                 }
@@ -341,11 +342,10 @@ namespace LumiSoft.Net.MIME
         /// <param name="stream">
         /// Stream to which to write the header collection.
         /// </param>
-        /// <param name="utf8Headers">
-        /// Specifies whether rewritten header fields are written as RFC 6532
-        /// UTF-8 headers. If <see langword="false"/>, rewritten non-ASCII
-        /// header values are encoded using UTF-8 with RFC 2047 encoded-words
-        /// and RFC 2231 parameter encoding.
+        /// <param name="encoding">
+        /// Specifies how header fields are encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used,
+        /// ASCII-compatible encoding is preferred, with UTF-8 used when necessary.
         /// </param>
         /// <param name="reEncodeHeaders">
         /// Specifies whether all header fields are regenerated and re-encoded.
@@ -357,12 +357,11 @@ namespace LumiSoft.Net.MIME
         /// </exception>
         /// <remarks>
         /// This method blocks until the header collection has been completely
-        /// written. For asynchronous operation, use
-        /// <see cref="ToStreamAsync(Stream,bool,bool,CancellationToken)"/>.
+        /// written.
         /// </remarks>
-        public void ToStream(Stream stream,bool utf8Headers = false,bool reEncodeHeaders = false)
+        public void ToStream(Stream stream,HeaderEncoding encoding = HeaderEncoding.AsciiIfPossible,bool reEncodeHeaders = false)
         {
-            ToStreamAsync(stream,utf8Headers,reEncodeHeaders,CancellationToken.None).GetAwaiter().GetResult();
+            ToStreamAsync(stream,encoding,reEncodeHeaders,CancellationToken.None).GetAwaiter().GetResult();
         }
 
         #endregion
@@ -375,11 +374,10 @@ namespace LumiSoft.Net.MIME
         /// <param name="stream">
         /// Stream to which to write the headers.
         /// </param>
-        /// <param name="utf8Headers">
-        /// Specifies whether rewritten header fields are written as RFC 6532
-        /// UTF-8 headers. If <see langword="false"/>, rewritten non-ASCII
-        /// header values are encoded using UTF-8 with RFC 2047 encoded-words
-        /// and RFC 2231 parameter encoding.
+        /// <param name="encoding">
+        /// Specifies how header fields are encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used,
+        /// ASCII-compatible encoding is preferred, with UTF-8 used when necessary.
         /// </param>
         /// <param name="reEncodeHeaders">
         /// Specifies whether all header fields are regenerated and re-encoded.
@@ -392,13 +390,13 @@ namespace LumiSoft.Net.MIME
         /// <exception cref="ArgumentNullException">
         /// Raised when <paramref name="stream"/> is <see langword="null"/>.
         /// </exception>
-        internal protected async Task ToStreamAsync(Stream stream,bool utf8Headers,bool reEncodeHeaders,CancellationToken cancellationToken = default)
+        internal protected async Task ToStreamAsync(Stream stream,HeaderEncoding encoding,bool reEncodeHeaders,CancellationToken cancellationToken = default)
         {
             if(stream == null) {
                 throw new ArgumentNullException(nameof(stream));
             }
 
-            byte[] header = Encoding.UTF8.GetBytes(ToString(utf8Headers,reEncodeHeaders));
+            byte[] header = Encoding.UTF8.GetBytes(ToString(encoding,reEncodeHeaders));
             await stream.WriteAsync(header,cancellationToken);
         }
 
@@ -412,11 +410,10 @@ namespace LumiSoft.Net.MIME
         /// <param name="fileName">
         /// File to which to write the header collection.
         /// </param>
-        /// <param name="utf8Headers">
-        /// Specifies whether rewritten header fields are written as RFC 6532
-        /// UTF-8 headers. If <see langword="false"/>, rewritten non-ASCII
-        /// header values are encoded using UTF-8 with RFC 2047 encoded-words
-        /// and RFC 2231 parameter encoding.
+        /// <param name="encoding">
+        /// Specifies how header fields are encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used,
+        /// ASCII-compatible encoding is preferred, with UTF-8 used when necessary.
         /// </param>
         /// <param name="reEncodeHeaders">
         /// Specifies whether all header fields are regenerated and re-encoded.
@@ -431,12 +428,11 @@ namespace LumiSoft.Net.MIME
         /// </exception>
         /// <remarks>
         /// This method blocks until the header collection has been completely
-        /// written. For asynchronous operation, use
-        /// <see cref="ToFileAsync(string,bool,bool,CancellationToken)"/>.
+        /// written.
         /// </remarks>
-        public void ToFile(string fileName,bool utf8Headers = false,bool reEncodeHeaders = false)
+        public void ToFile(string fileName,HeaderEncoding encoding = HeaderEncoding.AsciiIfPossible,bool reEncodeHeaders = false)
         {
-            ToFileAsync(fileName,utf8Headers,reEncodeHeaders,CancellationToken.None).GetAwaiter().GetResult();
+            ToFileAsync(fileName,encoding,reEncodeHeaders,CancellationToken.None).GetAwaiter().GetResult();
         }
 
         #endregion
@@ -449,11 +445,10 @@ namespace LumiSoft.Net.MIME
         /// <param name="fileName">
         /// File to which to write the header collection.
         /// </param>
-        /// <param name="utf8Headers">
-        /// Specifies whether rewritten header fields are written as RFC 6532
-        /// UTF-8 headers. If <see langword="false"/>, rewritten non-ASCII
-        /// header values are encoded using UTF-8 with RFC 2047 encoded-words
-        /// and RFC 2231 parameter encoding.
+        /// <param name="encoding">
+        /// Specifies how header fields are encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used,
+        /// ASCII-compatible encoding is preferred, with UTF-8 used when necessary.
         /// </param>
         /// <param name="reEncodeHeaders">
         /// Specifies whether all header fields are regenerated and re-encoded.
@@ -471,7 +466,7 @@ namespace LumiSoft.Net.MIME
         /// </exception>
         public async Task ToFileAsync(
             string fileName,
-            bool utf8Headers = false,
+            HeaderEncoding encoding = HeaderEncoding.AsciiIfPossible,
             bool reEncodeHeaders = false,
             CancellationToken cancellationToken = default
         )
@@ -484,7 +479,7 @@ namespace LumiSoft.Net.MIME
             }
 
             await using(FileStream stream = File.Create(fileName)){
-                await ToStreamAsync(stream,utf8Headers,reEncodeHeaders,cancellationToken);
+                await ToStreamAsync(stream,encoding,reEncodeHeaders,cancellationToken);
             }
         }
 
@@ -495,11 +490,10 @@ namespace LumiSoft.Net.MIME
         /// <summary>
         /// Stores the header collection to a byte array.
         /// </summary>
-        /// <param name="utf8Headers">
-        /// Specifies whether rewritten header fields are written as RFC 6532
-        /// UTF-8 headers. If <see langword="false"/>, rewritten non-ASCII
-        /// header values are encoded using UTF-8 with RFC 2047 encoded-words
-        /// and RFC 2231 parameter encoding.
+        /// <param name="encoding">
+        /// Specifies how header fields are encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used,
+        /// ASCII-compatible encoding is preferred, with UTF-8 used when necessary.
         /// </param>
         /// <param name="reEncodeHeaders">
         /// Specifies whether all header fields are regenerated and re-encoded.
@@ -511,12 +505,11 @@ namespace LumiSoft.Net.MIME
         /// </returns>
         /// <remarks>
         /// This method blocks until the header collection has been completely
-        /// serialized. For asynchronous operation, use
-        /// <see cref="ToByteArrayAsync(bool,bool,CancellationToken)"/>.
+        /// serialized.
         /// </remarks>
-        public byte[] ToByteArray(bool utf8Headers,bool reEncodeHeaders)
+        public byte[] ToByteArray(HeaderEncoding encoding,bool reEncodeHeaders)
         {
-            return ToByteArrayAsync(utf8Headers,reEncodeHeaders,CancellationToken.None).GetAwaiter().GetResult();
+            return ToByteArrayAsync(encoding,reEncodeHeaders,CancellationToken.None).GetAwaiter().GetResult();
         }
 
         #endregion
@@ -526,11 +519,10 @@ namespace LumiSoft.Net.MIME
         /// <summary>
         /// Stores the header collection to a byte array.
         /// </summary>
-        /// <param name="utf8Headers">
-        /// Specifies whether rewritten header fields are written as RFC 6532
-        /// UTF-8 headers. If <see langword="false"/>, rewritten non-ASCII
-        /// header values are encoded using UTF-8 with RFC 2047 encoded-words
-        /// and RFC 2231 parameter encoding.
+        /// <param name="encoding">
+        /// Specifies how header fields are encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used,
+        /// ASCII-compatible encoding is preferred, with UTF-8 used when necessary.
         /// </param>
         /// <param name="reEncodeHeaders">
         /// Specifies whether all header fields are regenerated and re-encoded.
@@ -544,13 +536,13 @@ namespace LumiSoft.Net.MIME
         /// Returns the serialized header collection.
         /// </returns>
         public async Task<byte[]> ToByteArrayAsync(
-            bool utf8Headers,
+            HeaderEncoding encoding,
             bool reEncodeHeaders,
             CancellationToken cancellationToken = default
         )
         {
             using(MemoryStream stream = new MemoryStream()){
-                await ToStreamAsync(stream,utf8Headers,reEncodeHeaders,cancellationToken);
+                await ToStreamAsync(stream,encoding,reEncodeHeaders,cancellationToken);
 
                 return stream.ToArray();
             }
@@ -568,17 +560,16 @@ namespace LumiSoft.Net.MIME
         /// </returns>
         public override string ToString()
         {
-            return ToString(true,false);
+            return ToString(HeaderEncoding.Utf8,false);
         }
 
         /// <summary>
         /// Returns a string representation of the header collection.
         /// </summary>
-        /// <param name="utf8Headers">
-        /// Specifies whether rewritten header fields are written as RFC 6532
-        /// UTF-8 headers. If <see langword="false"/>, rewritten non-ASCII
-        /// header values are encoded using UTF-8 with RFC 2047 encoded-words
-        /// and RFC 2231 parameter encoding.
+        /// <param name="encoding">
+        /// Specifies how header fields are encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used,
+        /// ASCII-compatible encoding is preferred, with UTF-8 used when necessary.
         /// </param>
         /// <param name="reEncodeHeaders">
         /// Specifies whether all header fields are regenerated and re-encoded.
@@ -588,11 +579,11 @@ namespace LumiSoft.Net.MIME
         /// <returns>
         /// Returns the serialized header collection.
         /// </returns>
-        public string ToString(bool utf8Headers,bool reEncodeHeaders)
+        public string ToString(HeaderEncoding encoding,bool reEncodeHeaders)
         {
             StringBuilder retVal = new StringBuilder();
             foreach(MIME_h field in m_pFields){
-                retVal.Append(field.ToString(utf8Headers,reEncodeHeaders));
+                retVal.Append(field.ToString(encoding,reEncodeHeaders));
             }
 
             return retVal.ToString();
@@ -604,13 +595,16 @@ namespace LumiSoft.Net.MIME
         #region method ParseFromString
 
         /// <summary>
-        /// Parses a raw MIME header string into individual header fields while strictly 
-        /// enforcing RFC 5322 CRLF line endings, preventing bare CR/LF vulnerabilities, and preserving 
-        /// exact raw byte-level formatting and folding.
+        /// Parses a MIME header block into individual header fields, validating
+        /// CRLF line endings and preserving header folding.
         /// </summary>
-        /// <param name="rawHeader">The raw MIME header string to parse.</param>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="rawHeader"/> is null.</exception>
-        /// <exception cref="InvalidDataException">Thrown if a bare CR or bare LF line ending is encountered.</exception>
+        /// <param name="rawHeader">The header block to parse.</param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown if <paramref name="rawHeader"/> is <see langword="null"/>.
+        /// </exception>
+        /// <exception cref="InvalidDataException">
+        /// Thrown if a bare CR or LF character is encountered.
+        /// </exception>
         internal void ParseFromString(string rawHeader)
         {
             if(rawHeader == null){

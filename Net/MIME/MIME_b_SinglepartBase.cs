@@ -72,7 +72,7 @@ namespace LumiSoft.Net.MIME
         #region override method ToStreamAsync
 
         /// <inheritdoc/>
-        internal protected override async Task ToStreamAsync(Stream stream,bool utf8Headers,bool reEncodeHeaders,CancellationToken cancellationToken = default)
+        internal protected override async Task ToStreamAsync(Stream stream,HeaderEncoding encoding,bool reEncodeHeaders,CancellationToken cancellationToken = default)
         {
             if(stream == null) {
                 throw new ArgumentNullException(nameof(stream));

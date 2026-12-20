@@ -4,6 +4,7 @@ using System.Text;
 using System.Net;
 
 using LumiSoft.Net.MIME;
+using System.Globalization;
 
 namespace LumiSoft.Net.Mail
 {
@@ -65,7 +66,7 @@ namespace LumiSoft.Net.Mail
         private string?         m_Via           = null;
         private string?         m_With          = null;
         private string?         m_ID            = null;
-        private string?         m_For           = null;
+        private AddrSpec?       m_For           = null;
         private DateTime        m_Time;
 
         /// <summary>
@@ -105,7 +106,13 @@ namespace LumiSoft.Net.Mail
         /// <param name="value">The serialized header field, including its name; for example, <c>Received: from host.example by relay.example; Tue, 1 Jan 2024 12:00:00 +0000</c>.</param>
         /// <returns>A parsed <see cref="Mail_h_Received"/> instance.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is <see langword="null"/>.</exception>
-        /// <exception cref="ParseException">Thrown when the <c>For</c> clause contains an invalid mailbox.</exception>
+        /// <exception cref="ParseException">
+        /// Thrown if the header field syntax is invalid or the <c>FOR</c>
+        /// clause does not contain a valid mailbox.
+        /// </exception>
+        /// <exception cref="FormatException">
+        /// Thrown if the <c>FOR</c> clause contains an invalid email address.
+        /// </exception>
         public static Mail_h_Received Parse(string value)
         {
             if(value == null){
@@ -121,14 +128,11 @@ namespace LumiSoft.Net.Mail
 
             MIME_Reader r = new MIME_Reader(name_value[1]);
 
-            while(true){
+            while(r.Available > 0){
                 string? word = r.Word();
-                // We processed all data.
-                if(word == null){
-                    break;
-                }
+                
                 // We have comment, just eat it.
-                else if(r.StartsWith("(")){
+                if(r.StartsWith("(")){
                     r.ReadParenthesized();
                 }
                 // We have date-time or unknown-data.
@@ -149,41 +153,85 @@ namespace LumiSoft.Net.Mail
                         r.Char(true);
                         continue;
                     }
-
                     word = word.ToUpperInvariant();
 
-                    if(word == "FROM"){
-                        retVal.m_From = r.DotAtom() ?? "";
+                    IdnMapping idn = new IdnMapping();
+                    if (word == "FROM"){
+                        r.ToFirstChar();
+                        string from;
+                        // address-literal
+                        if (r.StartsWith("[")) {
+                            from = "[" + r.ReadParenthesized() + "]";
+                        }
+                        // domain
+                        else {
+                            from = r.DotAtom() ?? "";
+                            try{ 
+                                from = idn.GetUnicode(from); 
+                            } 
+                            catch { }
+                        }
+                        retVal.m_From = from;
 
                         r.ToFirstChar();
                         if(r.StartsWith("(")){
                             string[] parts = r.ReadParenthesized().Split(' ');
                             if(parts.Length == 1){
-                                if(Net_Utils.IsIPAddress(parts[0])){
-                                    retVal.m_pFrom_TcpInfo = new Mail_t_TcpInfo(IPAddress.Parse(parts[0]),null);
+                                string addressLiteral = parts[0];
+                                if(addressLiteral.StartsWith("[") && addressLiteral.EndsWith("]")) {
+                                    addressLiteral = addressLiteral[1..^1];
+                                }
+                                if(Net_Utils.IsIPAddress(addressLiteral)){
+                                    retVal.m_pFrom_TcpInfo = new Mail_t_TcpInfo(IPAddress.Parse(addressLiteral),null);
                                 }
                             }
                             else if(parts.Length == 2){
-                                if(Net_Utils.IsIPAddress(parts[1])){
-                                    retVal.m_pFrom_TcpInfo = new Mail_t_TcpInfo(IPAddress.Parse(parts[1]),parts[0]);
+                                string addressLiteral = parts[1];
+                                if(addressLiteral.StartsWith("[") && addressLiteral.EndsWith("]")) {
+                                    addressLiteral = addressLiteral[1..^1];
+                                }
+                                if(Net_Utils.IsIPAddress(addressLiteral)){
+                                    retVal.m_pFrom_TcpInfo = new Mail_t_TcpInfo(IPAddress.Parse(addressLiteral),parts[0]);
                                 }
                             }
                         }
                     }
                     else if(word == "BY"){
-                        retVal.m_By = r.DotAtom() ?? "";
+                        r.ToFirstChar();
+                        string by;
+                        // address-literal
+                        if (r.StartsWith("[")) {
+                            by = "[" + r.ReadParenthesized() + "]";
+                        }
+                        // domain
+                        else {
+                            by = r.DotAtom() ?? "";
+                            try{ 
+                                by = idn.GetUnicode(by); 
+                            } 
+                            catch { }
+                        }
+                        retVal.m_By = by;
 
                         r.ToFirstChar();
                         if(r.StartsWith("(")){
                             string[] parts = r.ReadParenthesized().Split(' ');
                             if(parts.Length == 1){
-                                if(Net_Utils.IsIPAddress(parts[0])){
-                                    retVal.m_pBy_TcpInfo = new Mail_t_TcpInfo(IPAddress.Parse(parts[0]),null);
+                                string addressLiteral = parts[0];
+                                if(addressLiteral.StartsWith("[") && addressLiteral.EndsWith("]")) {
+                                    addressLiteral = addressLiteral[1..^1];
+                                }
+                                if (Net_Utils.IsIPAddress(addressLiteral)){
+                                    retVal.m_pBy_TcpInfo = new Mail_t_TcpInfo(IPAddress.Parse(addressLiteral),null);
                                 }
                             }
                             else if(parts.Length == 2){
-                                if(Net_Utils.IsIPAddress(parts[1])){
-                                    retVal.m_pBy_TcpInfo = new Mail_t_TcpInfo(IPAddress.Parse(parts[1]),parts[0]);
+                                string addressLiteral = parts[1];
+                                if(addressLiteral.StartsWith("[") && addressLiteral.EndsWith("]")) {
+                                    addressLiteral = addressLiteral[1..^1];
+                                }
+                                if (Net_Utils.IsIPAddress(addressLiteral)){
+                                    retVal.m_pBy_TcpInfo = new Mail_t_TcpInfo(IPAddress.Parse(addressLiteral),parts[0]);
                                 }
                             }
                         }
@@ -209,14 +257,14 @@ namespace LumiSoft.Net.Mail
 
                         // path / angle-address
                         if(r.StartsWith("<")){
-                            retVal.m_For = r.ReadParenthesized();
+                            retVal.m_For = AddrSpec.Parse(r.ReadParenthesized());
                         }
                         else{
                             string? mailbox = Mail_Utils.SMTP_Mailbox(r);
                             if(mailbox == null){
                                 throw new ParseException("The Received header field contains an invalid For mailbox.");
                             }
-                            retVal.m_For = mailbox;  
+                            retVal.m_For = AddrSpec.Parse(mailbox);
                         }
                     }
                     // Unknown, just eat value.
@@ -237,22 +285,45 @@ namespace LumiSoft.Net.Mail
         #region override method ToString
 
         /// <summary>
-        /// Returns the serialized <c>Received</c> header field.
+        /// Returns the serialized <c>Received</c> header field,
+        /// including the terminating CRLF.
         /// </summary>
-        /// <param name="utf8">Specifies whether regenerated header values may contain UTF-8 characters as defined by RFC 6532.</param>
-        /// <param name="reEncode">Specifies whether the header field is regenerated. If <see langword="false"/> and the parsed value is unchanged, its original representation may be returned.</param>
+        /// <param name="encoding">
+        /// Specifies how the header field is encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used,
+        /// ASCII-compatible encoding is preferred, with UTF-8 used when necessary.
+        /// </param>
+        /// <param name="reEncode">
+        /// Specifies whether the header field is regenerated. If
+        /// <see langword="false"/> and the parsed value is unchanged, its original
+        /// representation may be returned.
+        /// </param>
         /// <returns>The serialized header field.</returns>
-        public override string ToString(bool utf8,bool reEncode)
+        public override string ToString(HeaderEncoding encoding,bool reEncode)
         {
             if(m_ParseValue == null || reEncode || this.IsModified){
                 StringBuilder retVal = new StringBuilder();
 
+                string from = m_From;
+                string by = m_By;
+                if(encoding != HeaderEncoding.Utf8) {
+                    IdnMapping idn = new IdnMapping();
+                    // address-literal is not converted to ASCII-compatible form, only domain names are converted.
+                    if (!from.StartsWith("[")) {
+                        from = idn.GetAscii(from);
+                    }
+                    // address-literal is not converted to ASCII-compatible form, only domain names are converted.
+                    if (!by.StartsWith("[")) {
+                        by = idn.GetAscii(by);
+                    }
+                }
+
                 retVal.Append("Received: ");
-                retVal.Append("from " + m_From);
+                retVal.Append("from " + from);
                 if(m_pFrom_TcpInfo != null){
                     retVal.Append(" (" + m_pFrom_TcpInfo.ToString() + ")");
                 }
-                retVal.Append(" by " + m_By);
+                retVal.Append(" by " + by);
                 if(m_pBy_TcpInfo != null){
                     retVal.Append(" (" + m_pBy_TcpInfo.ToString() + ")");
                 }
@@ -265,8 +336,10 @@ namespace LumiSoft.Net.Mail
                 if(!string.IsNullOrEmpty(m_ID)){
                     retVal.Append(" id " + m_ID);
                 }
-                if(!string.IsNullOrEmpty(m_For)){
-                    retVal.Append(" for " + m_For);
+                if(m_For != null){
+                    bool utf8 = encoding == HeaderEncoding.Utf8 || m_For.RequiresUtf8;
+
+                    retVal.Append(" for <" + m_For.ToString(!utf8) + ">");
                 }
                 retVal.Append("; " + MIME_Utils.DateTimeToRfc2822(m_Time));
                 retVal.Append("\r\n");
@@ -302,11 +375,27 @@ namespace LumiSoft.Net.Mail
         }
 
         /// <summary>
+        /// Gets a value indicating whether the header field requires UTF-8
+        /// and cannot be serialized using ASCII-compatible encoding.
+        /// </summary>
+        /// <remarks>
+        /// Returns <see langword="true"/> when the <c>FOR</c> address contains
+        /// a non-ASCII local-part.
+        /// </remarks>
+        public override bool RequiresUtf8
+        {
+            get{ return m_For != null && m_For.RequiresUtf8; }
+        }
+
+        /// <summary>
         /// Gets or sets the host from which the message was received.
         /// </summary>
-        /// <remarks>Normally this is the host name reported by the client in EHLO or HELO.</remarks>
         /// <exception cref="ArgumentNullException">Thrown when the assigned value is <see langword="null"/>.</exception>
         /// <exception cref="ArgumentException">Thrown when the assigned value is empty.</exception>
+        /// <remarks>
+        /// Internationalized domain names are converted to ASCII-compatible
+        /// form when the header field is serialized without UTF-8.
+        /// </remarks>
         public string From
         {
             get{ return m_From; }
@@ -344,6 +433,10 @@ namespace LumiSoft.Net.Mail
         /// </summary>
         /// <exception cref="ArgumentNullException">Thrown when the assigned value is <see langword="null"/>.</exception>
         /// <exception cref="ArgumentException">Thrown when the assigned value is empty.</exception>
+        /// <remarks>
+        /// Internationalized domain names are converted to ASCII-compatible
+        /// form when the header field is serialized without UTF-8.
+        /// </remarks>
         public string By
         {
             get{ return m_By; }
@@ -418,9 +511,13 @@ namespace LumiSoft.Net.Mail
         }
 
         /// <summary>
-        /// Gets or sets mailbox for who message was received. Value null means not specified.
+        /// Gets or sets the envelope recipient specified in the <c>FOR</c> clause.
         /// </summary>
-        public string? For
+        /// <remarks>
+        /// A <see langword="null"/> value indicates that the <c>FOR</c> clause
+        /// is not specified.
+        /// </remarks>
+        public AddrSpec? For
         {
             get{ return m_For; }
 

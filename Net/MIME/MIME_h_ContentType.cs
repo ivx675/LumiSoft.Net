@@ -8,16 +8,16 @@ namespace LumiSoft.Net.MIME
     /// Represents a <c>Content-Type</c> header field.
     /// </summary>
     /// <remarks>
-    /// Defined in RFC 2045, section 5.1. Media types and parameter names are
-    /// compared case-insensitively.
+    /// Defined by RFC 2045, Section 5.1. Media types, subtypes, and
+    /// parameter names are case-insensitive.
     ///
     /// <code>
-    /// content := &quot;Content-Type&quot; &quot;:&quot; type &quot;/&quot; subtype
-    ///            *(&quot;;&quot; parameter)
+    /// content := "Content-Type" ":" type "/" subtype
+    ///            *(";" parameter)
     ///
-    ///     parameter := attribute "=" value
-    ///     attribute := token
-    ///     value := token / quoted-string
+    /// parameter := attribute "=" value
+    /// attribute := token
+    /// value     := token / quoted-string
     /// </code>
     /// </remarks>
     public class MIME_h_ContentType : MIME_h
@@ -60,14 +60,6 @@ namespace LumiSoft.Net.MIME
             m_IsModified  = true;
         }
 
-        /// <summary>
-        /// Internal parser constructor.
-        /// </summary>
-        private MIME_h_ContentType()
-        {
-            m_pParameters = new MIME_h_ParameterCollection(this);
-        }
-
 
         #region static method Parse
 
@@ -85,9 +77,7 @@ namespace LumiSoft.Net.MIME
             }
 
             // We should not have encoded words here, but some email clients do this, so encoded them if any.
-            string valueDecoded = MIME_Encoding_EncodedWord.DecodeS(value);
-
-            MIME_h_ContentType retVal = new MIME_h_ContentType();
+            string valueDecoded = MIME_Encoding_EncodedWord.DecodeS(value);            
             
             string[] name_value = valueDecoded.Split(new char[]{':'},2);
             if(name_value.Length != 2){
@@ -99,7 +89,6 @@ namespace LumiSoft.Net.MIME
             if(type == null){
                 throw new ParseException("The Content-Type header field is missing a media type.");
             }
-            retVal.m_Type = type;
 
             if(r.Char(false) != '/'){
                 throw new ParseException("The Content-Type media type and subtype must be separated by '/'.");
@@ -109,8 +98,8 @@ namespace LumiSoft.Net.MIME
             if(subtype == null){
                 throw new ParseException("The Content-Type header field is missing a media subtype.");
             }
-            retVal.m_SubType = subtype;
 
+            MIME_h_ContentType retVal = new MIME_h_ContentType($"{type}/{subtype}");
             if(r.Available > 0){
                 retVal.m_pParameters.Parse(r);
             }
@@ -127,12 +116,21 @@ namespace LumiSoft.Net.MIME
         #region override method ToString
 
         /// <summary>
-        /// Returns the serialized <c>Content-Type</c> header field.
+        /// Returns the serialized <c>Content-Type</c> header field,
+        /// including the terminating CRLF.
         /// </summary>
-        /// <param name="utf8">Specifies whether regenerated header values may contain UTF-8 characters as defined by RFC 6532.</param>
-        /// <param name="reEncode">Specifies whether the header field is regenerated. If <see langword="false"/> and the parsed value is unchanged, its original representation may be returned.</param>
+        /// <param name="encoding">
+        /// Specifies how the header field is encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used,
+        /// ASCII-compatible encoding is preferred, with UTF-8 used when necessary.
+        /// </param>
+        /// <param name="reEncode">
+        /// Specifies whether the header field is regenerated. If
+        /// <see langword="false"/> and the parsed value is unchanged, its original
+        /// representation may be returned.
+        /// </param>
         /// <returns>The serialized header field.</returns>
-        public override string ToString(bool utf8,bool reEncode)
+        public override string ToString(HeaderEncoding encoding,bool reEncode)
         {
             if(m_ParseValue != null && !reEncode && !this.IsModified){
                 return m_ParseValue;
@@ -140,7 +138,7 @@ namespace LumiSoft.Net.MIME
             else{
                 StringBuilder retVal = new StringBuilder();
                 retVal.Append("Content-Type: " + m_Type + "/" + m_SubType);
-                retVal.Append(m_pParameters.ToString(utf8));
+                retVal.Append(m_pParameters.ToString(encoding == HeaderEncoding.Utf8));
                 retVal.Append("\r\n");
 
                 return retVal.ToString();

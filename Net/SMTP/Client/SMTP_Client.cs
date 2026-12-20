@@ -1106,7 +1106,7 @@ namespace LumiSoft.Net.SMTP.Client
                         nameof(smtpUtf8));
                 }
 
-                fromNormalized = address.ToString(smtpUtf8);
+                fromNormalized = address.ToString(!smtpUtf8);
             }
 
             // Build command.
@@ -1399,7 +1399,7 @@ namespace LumiSoft.Net.SMTP.Client
             }
 
             StringBuilder cmd = new StringBuilder();
-            cmd.Append("RCPT TO:<" + address.ToString(m_pMailFrom.SmtpUtf8) + ">");
+            cmd.Append("RCPT TO:<" + address.ToString(!m_pMailFrom.SmtpUtf8) + ">");
             if(SupportsCapability("DSN") && notify != SMTP_t_DSN_Notify.NotSpecified){
                 cmd.Append(" NOTIFY=");
                 bool first = true;

@@ -1,8 +1,8 @@
-﻿using System;
+﻿using LumiSoft.Net.MIME;
+using System;
 using System.Collections.Generic;
+using System.Net;
 using System.Text;
-
-using LumiSoft.Net.MIME;
 
 namespace LumiSoft.Net.Mail
 {
@@ -36,23 +36,19 @@ namespace LumiSoft.Net.Mail
 
 
         #region method override ToString
-
+                
         /// <summary>
-        /// Returns the group address in its default serialized form.
+        /// Returns the group address in its serialized mail-header format.
         /// </summary>
+        /// <param name="encoding">
+        /// Specifies how the group address is encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used,
+        /// ASCII-compatible encoding is preferred, with UTF-8 used when necessary.
+        /// </param>
         /// <returns>The serialized group address.</returns>
-        public override string ToString()
+        public override string ToString(HeaderEncoding encoding)
         {
-            return ToString(true);
-        }
-
-        /// <summary>
-        /// Returns the group address in serialized mail-header format.
-        /// </summary>
-        /// <param name="utf8">Specifies whether non-ASCII display-name text may be written as UTF-8. If <see langword="false"/>, RFC 2047 encoded-word encoding is used when required.</param>
-        /// <returns>The serialized group address.</returns>
-        public override string ToString(bool utf8)
-        {
+            bool utf8 = (encoding == HeaderEncoding.Utf8 || this.RequiresUtf8);
             StringBuilder retVal = new StringBuilder();
             if(string.IsNullOrEmpty(m_DisplayName)){
                 retVal.Append(":");
@@ -66,7 +62,7 @@ namespace LumiSoft.Net.Mail
                 }
             }
             for(int i=0;i<m_pMembers.Length;i++){
-                retVal.Append(m_pMembers[i].ToString(utf8));
+                retVal.Append(m_pMembers[i].ToString(encoding));
                 if(i < (m_pMembers.Length - 1)){
                     retVal.Append(",");
                 }
@@ -80,6 +76,27 @@ namespace LumiSoft.Net.Mail
 
 
         #region Properties implementation
+
+        /// <summary>
+        /// Gets a value indicating whether any mailbox in the group requires UTF-8
+        /// and cannot be serialized using ASCII-compatible encoding.
+        /// </summary>
+        /// <remarks>
+        /// Returns <see langword="true"/> when at least one member contains
+        /// a non-ASCII local-part.
+        /// </remarks>
+        public override bool RequiresUtf8
+        {
+            get{ 
+                foreach(var address in m_pMembers) {
+                    if(address.RequiresUtf8) {
+                        return true;
+                    }
+                }
+
+                return false; 
+            }
+        }
 
         /// <summary>
         /// Gets the optional group display name.

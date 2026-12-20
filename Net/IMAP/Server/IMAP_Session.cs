@@ -3654,7 +3654,7 @@ namespace LumiSoft.Net.IMAP.Server
                                 if (string.Equals(body.SectionType,"HEADER",StringComparison.OrdinalIgnoreCase)){
                                     streamToSend = new MemoryStreamEx(64000);
 
-                                    await entity.Header.ToStreamAsync(streamToSend,false,false);
+                                    await entity.Header.ToStreamAsync(streamToSend,HeaderEncoding.AsciiIfPossible,false);
                                     // All header fetches must include header terminator(CRLF).
                                     if(streamToSend.Length > 0){
                                         await streamToSend.WriteAsync(new byte[]{(byte)'\r',(byte)'\n'});
@@ -3674,7 +3674,7 @@ namespace LumiSoft.Net.IMAP.Server
                                         MIME_h[] fields = entity.Header[filedName];
                                         if(fields != null){
                                             foreach(MIME_h field in fields){
-                                                byte[] fieldBytes = Encoding.UTF8.GetBytes(field.ToString(false,false));
+                                                byte[] fieldBytes = Encoding.UTF8.GetBytes(field.ToString(HeaderEncoding.AsciiIfPossible,false));
                                                 await streamToSend.WriteAsync(fieldBytes);
                                             }
                                         }
@@ -3704,7 +3704,7 @@ namespace LumiSoft.Net.IMAP.Server
                                         }
 
                                         if(!contains){
-                                            byte[] fieldBytes = Encoding.UTF8.GetBytes(field.ToString(false,false));
+                                            byte[] fieldBytes = Encoding.UTF8.GetBytes(field.ToString(HeaderEncoding.AsciiIfPossible,false));
                                             await streamToSend.WriteAsync(fieldBytes);
                                         }
                                     }
@@ -3723,7 +3723,7 @@ namespace LumiSoft.Net.IMAP.Server
                                 else if (string.Equals(body.SectionType,"MIME",StringComparison.OrdinalIgnoreCase)){
                                     streamToSend = new MemoryStreamEx(64000);
 
-                                    await entity.Header.ToStreamAsync(streamToSend,false,false);
+                                    await entity.Header.ToStreamAsync(streamToSend,HeaderEncoding.AsciiIfPossible,false);
                                     // All header fetches must include header terminator(CRLF).
                                     if(streamToSend.Length > 0){
                                         await streamToSend.WriteAsync(new byte[]{(byte)'\r',(byte)'\n'});
@@ -3739,7 +3739,7 @@ namespace LumiSoft.Net.IMAP.Server
                                 else if (string.Equals(body.SectionType,"TEXT",StringComparison.OrdinalIgnoreCase)){
                                     streamToSend = new MemoryStreamEx(64000);
 
-                                    await entity.Body!.ToStreamAsync(streamToSend,false,false);
+                                    await entity.Body!.ToStreamAsync(streamToSend,HeaderEncoding.AsciiIfPossible,false);
                                     streamToSend.Position = 0;                                    
                                     bytesToSend  = streamToSend.Length - streamToSend.Position;
                                 }
@@ -3751,7 +3751,7 @@ namespace LumiSoft.Net.IMAP.Server
                                 else{
                                     streamToSend = new MemoryStreamEx(64000);
 
-                                    await entity.Body!.ToStreamAsync(streamToSend,false,false);
+                                    await entity.Body!.ToStreamAsync(streamToSend,HeaderEncoding.AsciiIfPossible,false);
                                     streamToSend.Position = 0;                                    
                                     bytesToSend  = streamToSend.Length - streamToSend.Position;
                                 }

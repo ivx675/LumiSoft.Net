@@ -118,16 +118,16 @@ namespace LumiSoft.Net.MIME
         #region method ToStreamAsync
 
         /// <inheritdoc/>
-        internal protected override async Task ToStreamAsync(Stream stream,bool utf8Headers,bool reEncodeHeaders,CancellationToken cancellationToken = default)
+        internal protected override async Task ToStreamAsync(Stream stream,HeaderEncoding encoding,bool reEncodeHeaders,CancellationToken cancellationToken = default)
         {
             if(stream == null) {
                 throw new ArgumentNullException(nameof(stream));
             }
             
-            await m_pMessageFields.ToStreamAsync(stream, utf8Headers, reEncodeHeaders, cancellationToken);
+            await m_pMessageFields.ToStreamAsync(stream, encoding, reEncodeHeaders, cancellationToken);
             stream.Write(new byte[]{(byte)'\r',(byte)'\n'},0,2);
             foreach(MIME_h_Collection recipientBlock in m_pRecipientBlocks){
-                await recipientBlock.ToStreamAsync(stream,utf8Headers,reEncodeHeaders,cancellationToken);
+                await recipientBlock.ToStreamAsync(stream,encoding,reEncodeHeaders,cancellationToken);
                 stream.Write(new byte[]{(byte)'\r',(byte)'\n'},0,2);
             }
         }

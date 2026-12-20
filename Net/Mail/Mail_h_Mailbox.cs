@@ -60,6 +60,9 @@ namespace LumiSoft.Net.Mail
         /// <returns>A parsed mailbox header field.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is <see langword="null"/>.</exception>
         /// <exception cref="ParseException">Thrown when <paramref name="value"/> is not a valid mailbox header field.</exception>
+        /// <exception cref="FormatException">
+        /// Thrown if the mailbox contains an invalid email address.
+        /// </exception>
         public static Mail_h_Mailbox Parse(string value)
         {
             if(value == null){
@@ -100,25 +103,25 @@ namespace LumiSoft.Net.Mail
         #region override method ToString
 
         /// <summary>
-        /// Returns the serialized header field.
+        /// Returns the serialized mailbox header field, including the terminating CRLF.
         /// </summary>
-        /// <param name="utf8">
-        /// Specifies whether a regenerated header field may contain UTF-8
-        /// characters as defined by RFC 6532.
+        /// <param name="encoding">
+        /// Specifies how the header field is encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used,
+        /// ASCII-compatible encoding is preferred, with UTF-8 used when necessary.
         /// </param>
         /// <param name="reEncode">
         /// Specifies whether the header field is regenerated. If
         /// <see langword="false"/> and the field was parsed, its original
         /// representation is returned.
         /// </param>
-        /// <returns>The serialized header field.</returns>
-        public override string ToString(bool utf8,bool reEncode)
+        public override string ToString(HeaderEncoding encoding,bool reEncode)
         {
             if(!reEncode && m_ParseValue != null){
                 return m_ParseValue;
             }
             else{
-                return m_Name + ": " + m_pAddress.ToString(utf8) + "\r\n";
+                return m_Name + ": " + m_pAddress.ToString(encoding) + "\r\n";
             }
         }
 
@@ -142,6 +145,19 @@ namespace LumiSoft.Net.Mail
         public override string Name
         {
             get{ return m_Name; }
+        }
+
+        /// <summary>
+        /// Gets a value indicating whether the mailbox address requires UTF-8
+        /// and cannot be serialized using ASCII-only encoding.
+        /// </summary>
+        /// <remarks>
+        /// Returns <see langword="true"/> when the mailbox address contains
+        /// a non-ASCII local-part that cannot be represented without UTF-8.
+        /// </remarks>
+        public override bool RequiresUtf8
+        {
+            get{ return m_pAddress.RequiresUtf8; }
         }
 
         /// <summary>

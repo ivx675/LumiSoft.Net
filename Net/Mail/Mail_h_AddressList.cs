@@ -63,6 +63,9 @@ namespace LumiSoft.Net.Mail
         /// <returns>A parsed address-list header field.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is <see langword="null"/>.</exception>
         /// <exception cref="ParseException">Thrown when <paramref name="value"/> is not a valid address-list header field.</exception>
+        /// <exception cref="FormatException">
+        /// Thrown if the address list contains an invalid email address.
+        /// </exception>
         public static Mail_h_AddressList Parse(string value)
         {
             if(value == null){
@@ -99,20 +102,19 @@ namespace LumiSoft.Net.Mail
         #region override method ToString
 
         /// <summary>
-        /// Returns the serialized header field, including the terminating CRLF.
+        /// Returns the serialized address-list header field, including the terminating CRLF.
         /// </summary>
-        /// <param name="utf8">
-        /// Specifies whether rewritten header fields may contain UTF-8 characters
-        /// as defined by RFC 6532. If <see langword="false"/>, non-ASCII values
-        /// are encoded using the applicable MIME encoding rules.
+        /// <param name="encoding">
+        /// Specifies how the header field is encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used,
+        /// ASCII-compatible encoding is preferred, with UTF-8 used when necessary.
         /// </param>
         /// <param name="reEncode">
         /// Specifies whether the header field is regenerated. If
         /// <see langword="false"/> and the parsed value is unchanged, its original
         /// representation may be returned.
         /// </param>
-        /// <returns>The serialized header field.</returns>
-        public override string ToString(bool utf8,bool reEncode)
+        public override string ToString(HeaderEncoding encoding,bool reEncode)
         {            
             if(reEncode || this.IsModified || m_ParseValue == null){
                 StringBuilder retVal = new StringBuilder();
@@ -121,13 +123,15 @@ namespace LumiSoft.Net.Mail
                     if(i > 0){
                         retVal.Append("\t");
                     }
+
+                    bool utf8 = encoding == HeaderEncoding.Utf8 || m_pAddresses[i].RequiresUtf8;
  
                     // Don't add ',' for last item.
                     if(i == (m_pAddresses.Count - 1)){
-                        retVal.Append(m_pAddresses[i].ToString(utf8) + "\r\n");
+                        retVal.Append(m_pAddresses[i].ToString(encoding) + "\r\n");
                     }
                     else{
-                        retVal.Append(m_pAddresses[i].ToString(utf8) + ",\r\n");
+                        retVal.Append(m_pAddresses[i].ToString(encoding) + ",\r\n");
                     }
                 }
                 // No items, we need to add ending CRLF.
@@ -162,6 +166,27 @@ namespace LumiSoft.Net.Mail
         public override string Name
         {
             get{ return m_Name; }
+        }
+
+        /// <summary>
+        /// Gets a value indicating whether any address in the list requires UTF-8
+        /// and cannot be serialized using ASCII-compatible encoding.
+        /// </summary>
+        /// <remarks>
+        /// Returns <see langword="true"/> when at least one mailbox contains
+        /// a non-ASCII local-part.
+        /// </remarks>
+        public override bool RequiresUtf8
+        {
+            get{ 
+                foreach(var address in m_pAddresses) {
+                    if(address.RequiresUtf8) {
+                        return true;
+                    }
+                }
+
+                return false; 
+            }
         }
 
         /// <summary>

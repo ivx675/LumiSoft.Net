@@ -1,8 +1,8 @@
-﻿using System;
+﻿using LumiSoft.Net.MIME;
+using System;
 using System.Collections.Generic;
+using System.Net;
 using System.Text;
-
-using LumiSoft.Net.MIME;
 
 namespace LumiSoft.Net.Mail
 {
@@ -16,16 +16,24 @@ namespace LumiSoft.Net.Mail
     /// </remarks>
     public class Mail_h_ReturnPath : MIME_h
     {
-        private bool    m_IsModified = false;
-        private string? m_Address    = null;
+        private string?   m_ParseValue = null;
+        private AddrSpec? m_pAddress   = null;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="Mail_h_ReturnPath"/> class.
         /// </summary>
-        /// <param name="address">The mailbox address. A <see langword="null"/> value represents the null path.</param>
+        /// <param name="address">
+        /// The return-path email address. Specify <see langword="null"/> or an
+        /// empty string to represent the null reverse-path (<c>&lt;&gt;</c>).
+        /// </param>
+        /// <exception cref="FormatException">
+        /// Thrown if <paramref name="address"/> is not a valid email address.
+        /// </exception>
         public Mail_h_ReturnPath(string? address)
         {
-            m_Address = address;
+            if(!string.IsNullOrEmpty(address)) {
+                m_pAddress = AddrSpec.Parse(address);
+            }
         }
 
 
@@ -38,6 +46,9 @@ namespace LumiSoft.Net.Mail
         /// <returns>A parsed <see cref="Mail_h_ReturnPath"/> instance.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is <see langword="null"/>.</exception>
         /// <exception cref="ParseException">Thrown when <paramref name="value"/> does not contain a header field name and value.</exception>
+        /// <exception cref="FormatException">
+        /// Thrown if the return-path contains an invalid email address.
+        /// </exception>
         public static Mail_h_ReturnPath Parse(string value)
         {
             if(value == null){
@@ -49,17 +60,19 @@ namespace LumiSoft.Net.Mail
                 throw new ParseException("The Return-Path header field must contain a field name followed by a colon.");
             }
 
-            Mail_h_ReturnPath retVal = new Mail_h_ReturnPath(null);
-
             MIME_Reader r = new MIME_Reader(name_value[1].Trim());
             r.ToFirstChar();
-            // Return-Path missing <>, some server won't be honor RFC.
-            if(!r.StartsWith("<")){
-                retVal.m_Address = r.ToEnd();
+            string? address = null;
+            // Return-Path missing <>, some server won't be honor RFC.            
+            if (!r.StartsWith("<")){
+                address = r.ToEnd();
             }
             else{
-                retVal.m_Address = r.ReadParenthesized();
+                address = r.ReadParenthesized();
             }
+
+            Mail_h_ReturnPath retVal = new Mail_h_ReturnPath(address);
+            retVal.m_ParseValue = value;
 
             return retVal;
         }
@@ -70,18 +83,33 @@ namespace LumiSoft.Net.Mail
         #region override method ToString
 
         /// <summary>
-        /// Returns the serialized <c>Return-Path</c> header field, including the terminating CRLF.
+        /// Returns the serialized <c>Return-Path</c> header field,
+        /// including the terminating CRLF.
         /// </summary>
-        /// <param name="utf8">This header field does not contain encoded words; the parameter is retained for compatibility with the base class.</param>
-        /// <param name="reEncode">This header field does not preserve an original representation; the parameter is retained for compatibility with the base class.</param>
+        /// <param name="encoding">
+        /// Specifies how the header field is encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used,
+        /// ASCII-compatible encoding is preferred, with UTF-8 used when necessary.
+        /// </param>
+        /// <param name="reEncode">
+        /// Specifies whether the header field is regenerated. If
+        /// <see langword="false"/> and the parsed value is unchanged, its original
+        /// representation is returned.
+        /// </param>
         /// <returns>The serialized header field.</returns>
-        public override string ToString(bool utf8,bool reEncode)
+        public override string ToString(HeaderEncoding encoding,bool reEncode)
         {
-            if(string.IsNullOrEmpty(m_Address)){
+            if(m_ParseValue != null && !reEncode && !this.IsModified){
+                return m_ParseValue;
+            }
+
+            if(m_pAddress == null){
                 return "Return-Path: <>\r\n";
             }
             else{
-                return "Return-Path: <" + m_Address + ">\r\n";
+                bool utf8 = encoding == HeaderEncoding.Utf8 || m_pAddress.RequiresUtf8;
+
+                return "Return-Path: <" + m_pAddress.ToString(!utf8) + ">\r\n";
             }
         }
 
@@ -96,7 +124,7 @@ namespace LumiSoft.Net.Mail
         /// </summary>
         public override bool IsModified
         {
-            get{ return m_IsModified; }
+            get{ return m_ParseValue == null; }
         }
 
         /// <summary>
@@ -108,11 +136,24 @@ namespace LumiSoft.Net.Mail
         }
 
         /// <summary>
+        /// Gets a value indicating whether the return-path address requires UTF-8
+        /// and cannot be serialized using ASCII-compatible encoding.
+        /// </summary>
+        /// <remarks>
+        /// Returns <see langword="true"/> when the address contains a non-ASCII
+        /// local-part. Internationalized domain names can be represented using IDNA.
+        /// </remarks>
+        public override bool RequiresUtf8
+        {
+            get{ return m_pAddress != null && m_pAddress.RequiresUtf8; }
+        }
+
+        /// <summary>
         /// Gets the mailbox address. A <see langword="null"/> value represents the null path.
         /// </summary>
         public string? Address
         {
-            get{ return m_Address; }
+            get{ return m_pAddress?.ToString(); }
         }
 
         #endregion

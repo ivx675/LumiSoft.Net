@@ -318,7 +318,7 @@ namespace LumiSoft.Net.MIME
         /// <summary>
         /// Gets all MIME entities contained in this message.
         /// </summary>
-        /// <param name="includeEmbbedMessage">
+        /// <param name="includeEmbeddedMessages">
         /// Specifies whether entities contained in embedded
         /// <c>message/rfc822</c> body parts are included.
         /// </param>
@@ -329,7 +329,7 @@ namespace LumiSoft.Net.MIME
         /// <exception cref="ObjectDisposedException">
         /// Raised when this instance is disposed and this method is accessed.
         /// </exception>
-        public MIME_Entity[] GetAllEntities(bool includeEmbbedMessage)
+        public MIME_Entity[] GetAllEntities(bool includeEmbeddedMessages)
         {
             if(this.IsDisposed){
                 throw new ObjectDisposedException(this.GetType().Name);
@@ -353,7 +353,7 @@ namespace LumiSoft.Net.MIME
                     }
                 }
                 // Add embbed message for processing (Embbed message entities will be included).
-                else if(includeEmbbedMessage && currentEntity.Body != null && currentEntity.Body is MIME_b_MessageRfc822){
+                else if(includeEmbeddedMessages && currentEntity.Body != null && currentEntity.Body is MIME_b_MessageRfc822){
                     entitiesQueue.Add(((MIME_b_MessageRfc822)currentEntity.Body).Message);
                 }
             }
@@ -503,6 +503,34 @@ namespace LumiSoft.Net.MIME
 
 
         #region Properties Implementation
+
+        /// <summary>
+        /// Gets a value indicating whether the message contains header fields
+        /// that require UTF-8 and cannot be serialized using ASCII-compatible encoding.
+        /// </summary>
+        /// <remarks>
+        /// Examines the header fields of this message and all nested MIME entities,
+        /// including embedded messages.
+        /// </remarks>
+        public bool RequiresUtf8
+        {
+            get
+            {
+                if (this.IsDisposed) {
+                    throw new ObjectDisposedException(this.GetType().Name);
+                }
+
+                foreach (MIME_Entity entity in this.AllEntities) {
+                    foreach (MIME_h header in entity.Header) {
+                        if (header.RequiresUtf8) {
+                            return true;
+                        }
+                    }
+                }
+
+                return false;
+            }
+        }
 
         /// <summary>
         /// Gets a value indicating whether the message contains signed content.

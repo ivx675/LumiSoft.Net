@@ -7,9 +7,12 @@ namespace LumiSoft.Net.MIME
     /// <summary>
     /// Represents a header field whose value contains unstructured text.
     /// </summary>
+    /// <summary>
+    /// Represents a header field containing unstructured text.
+    /// </summary>
     /// <remarks>
-    /// Unstructured values may contain encoded words and folded whitespace as
-    /// defined by RFC 5322.
+    /// Unstructured header fields are defined by RFC 5322 and may contain
+    /// RFC 2047 encoded-words and folded whitespace.
     /// </remarks>
     public class MIME_h_Unstructured : MIME_h
     {
@@ -53,10 +56,17 @@ namespace LumiSoft.Net.MIME
         /// <summary>
         /// Parses an unstructured header field from its serialized representation.
         /// </summary>
-        /// <param name="value">The serialized header field, including its name; for example, <c>Subject: Hello</c>.</param>
+        /// <param name="value">
+        /// The serialized header field, including its name, such as
+        /// <c>Subject: Hello</c>.
+        /// </param>
         /// <returns>A parsed <see cref="MIME_h_Unstructured"/> instance.</returns>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is <see langword="null"/>.</exception>
-        /// <exception cref="ParseException">Thrown when the header field name is missing.</exception>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown if <paramref name="value"/> is <see langword="null"/>.
+        /// </exception>
+        /// <exception cref="ParseException">
+        /// Thrown if the header field name is missing or the field syntax is invalid.
+        /// </exception>
         public static MIME_h_Unstructured Parse(string value)
         {
             if(value == null){
@@ -66,6 +76,9 @@ namespace LumiSoft.Net.MIME
             MIME_h_Unstructured retVal = new MIME_h_Unstructured();
 
             string[] name_value = value.Split(new char[]{':'},2);
+            if (name_value.Length != 2 || string.IsNullOrWhiteSpace(name_value[0])){
+                throw new ParseException("The header field must contain a field name followed by a colon.");
+            }
             if(name_value[0].Trim() == string.Empty){
                 throw new ParseException("The header field name cannot be empty.");
             }
@@ -85,18 +98,26 @@ namespace LumiSoft.Net.MIME
         #region override method ToString
 
         /// <summary>
-        /// Returns the serialized header field.
+        /// Returns the serialized header field, including the terminating CRLF.
         /// </summary>
-        /// <param name="utf8">Specifies whether the value may be written using UTF-8 header syntax. If <see langword="false"/>, non-ASCII text is encoded as an RFC 2047 encoded-word.</param>
-        /// <param name="reEncode">Specifies whether the header field is regenerated. If <see langword="false"/> and the parsed value is unchanged, its original representation is returned.</param>
+        /// <param name="encoding">
+        /// Specifies how the header field is encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used, non-ASCII
+        /// text is encoded using RFC 2047 encoded-words.
+        /// </param>
+        /// <param name="reEncode">
+        /// Specifies whether the header field is regenerated. If
+        /// <see langword="false"/> and the parsed value is unchanged, its original
+        /// representation is returned.
+        /// </param>
         /// <returns>The serialized header field.</returns>
-        public override string ToString(bool utf8,bool reEncode)
+        public override string ToString(HeaderEncoding encoding,bool reEncode)
         {
             if(!reEncode && m_ParseValue != null){
                 return m_ParseValue;
             }
             else{
-                if(utf8){
+                if(encoding == HeaderEncoding.Utf8){
                     return m_Name + ": " + m_Value + "\r\n";
                 }
                 else{

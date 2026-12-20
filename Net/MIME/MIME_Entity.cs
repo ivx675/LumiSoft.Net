@@ -62,7 +62,7 @@ namespace LumiSoft.Net.MIME
         /// <param name="transferEncoding">Content transfer encoding.</param>
         /// <param name="text">Text.</param>
         /// <returns>Returns created entity.</returns>
-        /// <exception cref="ArgumentNullException">Is raised when <b>transferEncoding</b>, <b>charset</b> or <b>text</b> is null reference.</exception>
+        /// <exception cref="ArgumentNullException">Is raised when <b>transferEncoding</b> or <b>text</b> is null reference.</exception>
         /// <exception cref="NotSupportedException">Is raised when body contains not supported Content-Transfer-Encoding.</exception>
         public static MIME_Entity CreateEntity_Text_Plain(string transferEncoding,string text)
         {
@@ -91,7 +91,7 @@ namespace LumiSoft.Net.MIME
         /// <param name="transferEncoding">Content transfer encoding.</param>
         /// <param name="text">Text.</param>
         /// <returns>Returns created entity.</returns>
-        /// <exception cref="ArgumentNullException">Is raised when <b>transferEncoding</b>, <b>charset</b> or <b>text</b> is null reference.</exception>
+        /// <exception cref="ArgumentNullException">Is raised when <b>transferEncoding</b> or <b>text</b> is null reference.</exception>
         /// <exception cref="NotSupportedException">Is raised when body contains not supported Content-Transfer-Encoding.</exception>
         public static MIME_Entity CreateEntity_Text_Html(string transferEncoding,string text)
         {
@@ -195,11 +195,10 @@ namespace LumiSoft.Net.MIME
         /// <param name="stream">
         /// Stream to which to write the MIME entity.
         /// </param>
-        /// <param name="utf8Headers">
-        /// Specifies whether rewritten header fields are written as RFC 6532
-        /// UTF-8 headers. If <see langword="false"/>, rewritten non-ASCII
-        /// header values are encoded using UTF-8 with RFC 2047 encoded-words
-        /// and RFC 2231 parameter encoding.
+        /// <param name="encoding">
+        /// Specifies how header fields are encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used,
+        /// ASCII-compatible encoding is preferred, with UTF-8 used when necessary.
         /// </param>
         /// <param name="reEncodeHeaders">
         /// Specifies whether all header fields are regenerated and re-encoded.
@@ -212,9 +211,9 @@ namespace LumiSoft.Net.MIME
         /// <exception cref="InvalidOperationException">
         /// Raised when the MIME entity body has not been set.
         /// </exception>
-        public void ToStream(Stream stream,bool utf8Headers = false,bool reEncodeHeaders = false)
+        public void ToStream(Stream stream,HeaderEncoding encoding = HeaderEncoding.AsciiIfPossible,bool reEncodeHeaders = false)
         {
-            ToStreamAsync(stream,utf8Headers,reEncodeHeaders).GetAwaiter().GetResult();
+            ToStreamAsync(stream,encoding,reEncodeHeaders).GetAwaiter().GetResult();
         }
 
         #endregion
@@ -222,32 +221,37 @@ namespace LumiSoft.Net.MIME
         #region method ToStreamAsync
 
         /// <summary>
-        /// Stores the MIME entity to the specified stream.
+        /// Writes the MIME entity to the specified stream.
         /// </summary>
         /// <param name="stream">
-        /// Stream to which to write the MIME entity.
+        /// The stream to which the MIME entity is written.
         /// </param>
-        /// <param name="utf8Headers">
-        /// Specifies whether rewritten header fields are written as RFC 6532
-        /// UTF-8 headers. If <see langword="false"/>, rewritten non-ASCII
-        /// header values are encoded using UTF-8 with RFC 2047 encoded-words
-        /// and RFC 2231 parameter encoding.
+        /// <param name="encoding">
+        /// Specifies how header fields are encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used,
+        /// ASCII-compatible encoding is preferred, with UTF-8 used when necessary.
         /// </param>
         /// <param name="reEncodeHeaders">
-        /// Specifies whether all header fields are regenerated and re-encoded.
-        /// If <see langword="false"/>, unchanged parsed header fields retain
-        /// their original wire representation.
+        /// Specifies whether header fields are regenerated and re-encoded.
+        /// When <see langword="false"/>, unchanged parsed header fields retain
+        /// their original representation.
         /// </param>
         /// <param name="cancellationToken">
-        /// Token used to monitor for cancellation requests.
+        /// A token that can be used to cancel the asynchronous operation.
         /// </param>
+        /// <returns>
+        /// A task that represents the asynchronous write operation.
+        /// </returns>
         /// <exception cref="ArgumentNullException">
-        /// Raised when <paramref name="stream"/> is <see langword="null"/>.
+        /// Thrown if <paramref name="stream"/> is <see langword="null"/>.
         /// </exception>
         /// <exception cref="InvalidOperationException">
-        /// Raised when the MIME entity body has not been set.
+        /// Thrown if the MIME entity body has not been set.
         /// </exception>
-        public async Task ToStreamAsync(Stream stream,bool utf8Headers = false,bool reEncodeHeaders = false,CancellationToken cancellationToken = default)
+        public async Task ToStreamAsync(Stream stream,
+            HeaderEncoding encoding = HeaderEncoding.AsciiIfPossible,
+            bool reEncodeHeaders = false,
+            CancellationToken cancellationToken = default)
         {
             if(stream == null) {
                 throw new ArgumentNullException(nameof(stream));
@@ -256,9 +260,9 @@ namespace LumiSoft.Net.MIME
                 throw new InvalidOperationException("MIME entity body has not been set.");
             }
 
-            await m_pHeader.ToStreamAsync(stream,utf8Headers,reEncodeHeaders,cancellationToken);
+            await m_pHeader.ToStreamAsync(stream,encoding,reEncodeHeaders,cancellationToken);
             await stream.WriteAsync(new byte[]{(int)'\r',(int)'\n'},0,2);
-            await m_pBody.ToStreamAsync(stream, utf8Headers, reEncodeHeaders, cancellationToken);
+            await m_pBody.ToStreamAsync(stream, encoding, reEncodeHeaders, cancellationToken);
         }
 
         #endregion
@@ -271,11 +275,10 @@ namespace LumiSoft.Net.MIME
         /// <param name="fileName">
         /// File to which to write the MIME entity.
         /// </param>
-        /// <param name="utf8Headers">
-        /// Specifies whether rewritten header fields are written as RFC 6532
-        /// UTF-8 headers. If <see langword="false"/>, rewritten non-ASCII
-        /// header values are encoded using UTF-8 with RFC 2047 encoded-words
-        /// and RFC 2231 parameter encoding.
+        /// <param name="encoding">
+        /// Specifies how header fields are encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used,
+        /// ASCII-compatible encoding is preferred, with UTF-8 used when necessary.
         /// </param>
         /// <param name="reEncodeHeaders">
         /// Specifies whether all header fields are regenerated and re-encoded.
@@ -284,13 +287,12 @@ namespace LumiSoft.Net.MIME
         /// </param>
         /// <remarks>
         /// This method blocks until the MIME entity has been completely written.
-        /// For asynchronous operation, use <see cref="ToFileAsync(string,bool,bool,CancellationToken)"/>.
         /// </remarks>
-        public void ToFile(string fileName,bool utf8Headers = false,bool reEncodeHeaders = false)
+        public void ToFile(string fileName,HeaderEncoding encoding = HeaderEncoding.AsciiIfPossible,bool reEncodeHeaders = false)
         {
             ToFileAsync(
                 fileName,
-                utf8Headers,
+                encoding,
                 reEncodeHeaders,
                 CancellationToken.None
             ).GetAwaiter().GetResult();
@@ -306,11 +308,10 @@ namespace LumiSoft.Net.MIME
         /// <param name="fileName">
         /// File to which to write the MIME entity.
         /// </param>
-        /// <param name="utf8Headers">
-        /// Specifies whether rewritten header fields are written as RFC 6532
-        /// UTF-8 headers. If <see langword="false"/>, rewritten non-ASCII
-        /// header values are encoded using UTF-8 with RFC 2047 encoded-words
-        /// and RFC 2231 parameter encoding.
+        /// <param name="encoding">
+        /// Specifies how header fields are encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used,
+        /// ASCII-compatible encoding is preferred, with UTF-8 used when necessary.
         /// </param>
         /// <param name="reEncodeHeaders">
         /// Specifies whether all header fields are regenerated and re-encoded.
@@ -328,7 +329,7 @@ namespace LumiSoft.Net.MIME
         /// </exception>
         public async Task ToFileAsync(
             string fileName,
-            bool utf8Headers = false,
+            HeaderEncoding encoding = HeaderEncoding.AsciiIfPossible,
             bool reEncodeHeaders = false,
             CancellationToken cancellationToken = default
         )
@@ -343,7 +344,7 @@ namespace LumiSoft.Net.MIME
             await using(FileStream stream = File.Create(fileName)){
                 await ToStreamAsync(
                     stream,
-                    utf8Headers,
+                    encoding,
                     reEncodeHeaders,
                     cancellationToken
                 );
@@ -352,16 +353,15 @@ namespace LumiSoft.Net.MIME
 
         #endregion
 
-        #region mehtod ToByteArray
+        #region method ToByteArray
 
         /// <summary>
         /// Stores the MIME entity to a byte array.
         /// </summary>
-        /// <param name="utf8Headers">
-        /// Specifies whether rewritten header fields are written as RFC 6532
-        /// UTF-8 headers. If <see langword="false"/>, rewritten non-ASCII
-        /// header values are encoded using UTF-8 with RFC 2047 encoded-words
-        /// and RFC 2231 parameter encoding.
+        /// <param name="encoding">
+        /// Specifies how header fields are encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used,
+        /// ASCII-compatible encoding is preferred, with UTF-8 used when necessary.
         /// </param>
         /// <param name="reEncodeHeaders">
         /// Specifies whether all header fields are regenerated and re-encoded.
@@ -374,17 +374,17 @@ namespace LumiSoft.Net.MIME
         /// <remarks>
         /// The entire MIME entity is buffered in memory. For large messages
         /// or messages containing large attachments, use
-        /// <see cref="ToStream(Stream,bool,bool)"/> or
-        /// <see cref="ToStreamAsync(Stream,bool,bool,CancellationToken)"/>
+        /// <see cref="ToStream(Stream,HeaderEncoding,bool)"/> or
+        /// <see cref="ToStreamAsync(Stream,HeaderEncoding,bool,CancellationToken)"/>
         /// instead.
         /// </remarks>
         public byte[] ToByteArray(
-            bool utf8Headers = false,
+            HeaderEncoding encoding = HeaderEncoding.AsciiIfPossible,
             bool reEncodeHeaders = false
         )
         {
             return ToByteArrayAsync(
-                utf8Headers,
+                encoding,
                 reEncodeHeaders,
                 CancellationToken.None
             ).GetAwaiter().GetResult();
@@ -397,11 +397,10 @@ namespace LumiSoft.Net.MIME
         /// <summary>
         /// Stores the MIME entity to a byte array.
         /// </summary>
-        /// <param name="utf8Headers">
-        /// Specifies whether rewritten header fields are written as RFC 6532
-        /// UTF-8 headers. If <see langword="false"/>, rewritten non-ASCII
-        /// header values are encoded using UTF-8 with RFC 2047 encoded-words
-        /// and RFC 2231 parameter encoding.
+        /// <param name="encoding">
+        /// Specifies how header fields are encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used,
+        /// ASCII-compatible encoding is preferred, with UTF-8 used when necessary.
         /// </param>
         /// <param name="reEncodeHeaders">
         /// Specifies whether all header fields are regenerated and re-encoded.
@@ -417,11 +416,11 @@ namespace LumiSoft.Net.MIME
         /// <remarks>
         /// The entire MIME entity is buffered in memory. For large messages
         /// or messages containing large attachments, use
-        /// <see cref="ToStreamAsync(Stream,bool,bool,CancellationToken)"/>
+        /// <see cref="ToStreamAsync(Stream,HeaderEncoding,bool,CancellationToken)"/>
         /// instead.
         /// </remarks>
         public async Task<byte[]> ToByteArrayAsync(
-            bool utf8Headers = false,
+            HeaderEncoding encoding = HeaderEncoding.AsciiIfPossible,
             bool reEncodeHeaders = false,
             CancellationToken cancellationToken = default
         )
@@ -430,7 +429,7 @@ namespace LumiSoft.Net.MIME
 
             await ToStreamAsync(
                 stream,
-                utf8Headers,
+                encoding,
                 reEncodeHeaders,
                 cancellationToken
             );
@@ -453,9 +452,6 @@ namespace LumiSoft.Net.MIME
         /// </exception>
         /// <exception cref="InvalidOperationException">
         /// Raised when the MIME entity body has not been set.
-        /// </exception>
-        /// <exception cref="InvalidOperationException">
-        /// Raised when the body is not a single-part MIME body.
         /// </exception>
         /// <remarks>
         /// This method is only valid for single-part MIME bodies. The written
@@ -484,9 +480,6 @@ namespace LumiSoft.Net.MIME
         /// </exception>
         /// <exception cref="InvalidOperationException">
         /// Raised when the MIME entity body has not been set.
-        /// </exception>
-        /// <exception cref="InvalidOperationException">
-        /// Raised when the body is not a single-part MIME body.
         /// </exception>
         /// <remarks>
         /// This method is only valid for single-part MIME bodies. The written
@@ -529,9 +522,6 @@ namespace LumiSoft.Net.MIME
         /// <exception cref="InvalidOperationException">
         /// Raised when the MIME entity body has not been set.
         /// </exception>
-        /// <exception cref="InvalidOperationException">
-        /// Raised when the body is not a single-part MIME body.
-        /// </exception>
         /// <remarks>
         /// This method is only valid for single-part MIME bodies. The written
         /// data is decoded according to the entity's Content-Transfer-Encoding.
@@ -565,9 +555,6 @@ namespace LumiSoft.Net.MIME
         /// <exception cref="InvalidOperationException">
         /// Raised when the MIME entity body has not been set.
         /// </exception>
-        /// <exception cref="InvalidOperationException">
-        /// Raised when the body is not a single-part MIME body.
-        /// </exception>
         /// <remarks>
         /// This method is only valid for single-part MIME bodies. The written
         /// data is decoded according to the entity's Content-Transfer-Encoding.
@@ -599,9 +586,6 @@ namespace LumiSoft.Net.MIME
         /// <exception cref="InvalidOperationException">
         /// Raised when the MIME entity body has not been set.
         /// </exception>
-        /// <exception cref="InvalidOperationException">
-        /// Raised when the body is not a single-part MIME body.
-        /// </exception>
         /// <remarks>
         /// This method is only valid for single-part MIME bodies. The returned
         /// data is decoded according to the entity's Content-Transfer-Encoding.
@@ -631,9 +615,6 @@ namespace LumiSoft.Net.MIME
         /// <exception cref="InvalidOperationException">
         /// Raised when the MIME entity body has not been set.
         /// </exception>
-        /// <exception cref="InvalidOperationException">
-        /// Raised when the body is not a single-part MIME body.
-        /// </exception>
         /// <remarks>
         /// This method is only valid for single-part MIME bodies. The returned
         /// data is decoded according to the entity's Content-Transfer-Encoding.
@@ -657,7 +638,7 @@ namespace LumiSoft.Net.MIME
         #region method ParseInternalAsync
 
         /// <summary>
-        /// Asynchronously parses a MIME entiy from a stream by reading and processing its headers, 
+        /// Asynchronously parses a MIME entity from a stream by reading and processing its headers, 
         /// verifying constraints, and delegating the remaining body stream to the body provider.
         /// </summary>
         /// <param name="stream">The source stream containing the raw MIME message.</param>
@@ -1095,11 +1076,19 @@ namespace LumiSoft.Net.MIME
         }
 
         /// <summary>
-        /// Gets or sets content transfer encoding. Value null means that header field does not exist. 
-        /// RFC defined values are in <see cref="MIME_TransferEncodings">MIME_TransferEncodings</see>. Defined in RFC 2045 6.
+        /// Gets or sets the Content-Transfer-Encoding header field.
         /// </summary>
-        /// <exception cref="ObjectDisposedException">Is raised when this object is disposed and this property is accessed.</exception>
-        /// <remarks>Coding method used in a MIME message body part.</remarks>
+        /// <remarks>
+        /// Specifies the transfer encoding used for the MIME entity body.
+        /// Common values include <c>7bit</c>, <c>8bit</c>, <c>binary</c>,
+        /// <c>quoted-printable</c>, and <c>base64</c>.
+        /// Returns <see langword="null"/> if the header field is not present.
+        /// RFC-defined values are available in <see cref="MIME_TransferEncodings"/>.
+        /// Defined in RFC 2045, Section 6.
+        /// </remarks>
+        /// <exception cref="ObjectDisposedException">
+        /// Thrown if the entity has been disposed.
+        /// </exception>
         public string? ContentTransferEncoding
         {
             get{
@@ -1138,17 +1127,19 @@ namespace LumiSoft.Net.MIME
         }
 
         /// <summary>
-        /// Gets or sets the Content-Transfer-Encoding header field.
+        /// Gets or sets the Content-Type header field.
         /// </summary>
         /// <remarks>
-        /// Specifies the transfer encoding used for the entity body.
-        /// Common values include 7bit, 8bit, binary, quoted-printable, and base64.
-        /// Returns <c>null</c> if the header field is not present.
-        /// RFC-defined values are available in <see cref="MIME_TransferEncodings"/>.
-        /// Defined in RFC 2045 section 6.
+        /// Specifies the media type and optional parameters of this MIME entity.
+        /// Returns <see langword="null"/> if the header field is not present.
+        /// Defined in RFC 2045, Section 5.
         /// </remarks>
         /// <exception cref="ObjectDisposedException">
-        /// Is raised when this object is disposed and this property is accessed.
+        /// Thrown if the entity has been disposed.
+        /// </exception>
+        /// <exception cref="ParseException">
+        /// Thrown if the existing Content-Type header field cannot be represented
+        /// as a <see cref="MIME_h_ContentType"/>.
         /// </exception>
         public MIME_h_ContentType? ContentType
         {

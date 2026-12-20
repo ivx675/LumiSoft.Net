@@ -37,7 +37,8 @@ namespace LumiSoft.Net.MIME
         }
 
         /// <summary>
-        /// Internal constructor. No Content-Type is created, user must do it manually.
+        /// Initializes a new instance of the <see cref="MIME_b"/> class
+        /// with a default <c>text/plain</c> content type.
         /// </summary>
         internal MIME_b()
         {
@@ -62,16 +63,21 @@ namespace LumiSoft.Net.MIME
         #region method SetParent
 
         /// <summary>
-        /// Sets body parent.
+        /// Associates this MIME body with its parent entity.
         /// </summary>
-        /// <param name="entity">Owner entity.</param>
-        /// <param name="setContentType">If true sets entity.ContentType header value.</param>
+        /// <param name="entity">
+        /// The MIME entity that owns this body.
+        /// </param>
+        /// <param name="setContentType">
+        /// Specifies whether the parent entity's Content-Type header should be
+        /// updated to match this body's media type when necessary.
+        /// </param>
         internal virtual void SetParent(MIME_Entity entity,bool setContentType)
         {
             m_pEntity = entity;
 
             // Owner entity has no content-type or has different content-type, just add/overwrite it.
-            if(setContentType &&(entity.ContentType == null || !string.Equals(entity.ContentType.TypeWithSubtype,this.MediaType,StringComparison.InvariantCultureIgnoreCase))){
+            if(setContentType && (entity.ContentType == null || !string.Equals(entity.ContentType.TypeWithSubtype,this.MediaType,StringComparison.InvariantCultureIgnoreCase))){
                 entity.ContentType = m_pContentType;
             }
         }
@@ -81,29 +87,28 @@ namespace LumiSoft.Net.MIME
         #region method ToStreamAsync
 
         /// <summary>
-        /// Stores the MIME body to the specified stream.
+        /// Writes the MIME body to the specified stream.
         /// </summary>
         /// <param name="stream">
-        /// Stream to which to write the body data.
+        /// The stream to which the MIME body is written.
         /// </param>
-        /// <param name="utf8Headers">
-        /// Specifies whether rewritten header fields are written as RFC 6532
-        /// UTF-8 headers. If <see langword="false"/>, rewritten non-ASCII
-        /// header values are encoded using UTF-8 with RFC 2047 encoded-words
-        /// and RFC 2231 parameter encoding.
+        /// <param name="encoding">
+        /// Specifies how header fields are encoded. When
+        /// <see cref="HeaderEncoding.AsciiIfPossible"/> is used,
+        /// ASCII-compatible encoding is preferred, with UTF-8 used when necessary.
         /// </param>
         /// <param name="reEncodeHeaders">
-        /// Specifies whether all header fields are regenerated and re-encoded.
-        /// If <see langword="false"/>, unchanged parsed header fields retain
-        /// their original wire representation.
+        /// Specifies whether header fields are regenerated and re-encoded.
+        /// When <see langword="false"/>, unchanged parsed header fields retain
+        /// their original representation.
         /// </param>
         /// <param name="cancellationToken">
-        /// Token used to monitor for cancellation requests.
+        /// A token that can be used to cancel the asynchronous operation.
         /// </param>
         /// <exception cref="ArgumentNullException">
-        /// Raised when <paramref name="stream"/> is <see langword="null"/>.
+        /// Thrown if <paramref name="stream"/> is <see langword="null"/>.
         /// </exception>
-        internal protected abstract Task ToStreamAsync(Stream stream,bool utf8Headers,bool reEncodeHeaders,CancellationToken cancellationToken = default);
+        internal protected abstract Task ToStreamAsync(Stream stream,HeaderEncoding encoding,bool reEncodeHeaders,CancellationToken cancellationToken = default);
 
         #endregion
 

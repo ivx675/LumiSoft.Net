@@ -36,12 +36,12 @@ namespace LumiSoft.Net.MIME
             }
 
             string[] name_value = value.Split(new char[]{':'},2);
-            if(name_value.Length != 2){
+            if (name_value.Length != 2 || string.IsNullOrWhiteSpace(name_value[0])){
                 throw new ParseException("The header field must contain a field name followed by a colon.");
             }
 
             m_Name       = name_value[0];
-            m_Value      = name_value[1].Trim();
+            m_Value      = name_value[1].TrimStart(' ', '\t').TrimEnd('\r', '\n');
             m_ParseValue = value;
             m_pException = exception;
         }
@@ -52,10 +52,14 @@ namespace LumiSoft.Net.MIME
         /// <summary>
         /// Returns the original serialized header field.
         /// </summary>
-        /// <param name="utf8">Ignored because the original serialized value is returned.</param>
-        /// <param name="reEncode">Ignored because the original serialized value is returned.</param>
+        /// <param name="encoding">
+        /// Ignored because the original serialized representation is preserved.
+        /// </param>
+        /// <param name="reEncode">
+        /// Ignored because the header field cannot be regenerated.
+        /// </param>
         /// <returns>The original serialized header field.</returns>
-        public override string ToString(bool utf8,bool reEncode)
+        public override string ToString(HeaderEncoding encoding,bool reEncode)
         {
             return m_ParseValue;
         }
@@ -80,6 +84,23 @@ namespace LumiSoft.Net.MIME
         public override string Name
         {
             get { return m_Name; }
+        }
+
+        /// <summary>
+        /// Gets a value indicating whether the original header field contains
+        /// non-ASCII characters and therefore requires UTF-8 serialization.
+        /// </summary>
+        public override bool RequiresUtf8
+        {
+            get {
+                foreach (char c in m_ParseValue) {
+                    if (c > 127) {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
         }
 
         /// <summary>
