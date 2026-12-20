@@ -22,7 +22,7 @@ A cross-platform .NET networking library providing **client and server component
   - SOCKS5 and HTTP CONNECT proxy support
 
 - **IMAP Client**
-  - IMAP4rev2,
+  - IMAP4rev2
   - STARTTLS
   - Authentication: PLAIN, LOGIN, CRAM-MD5, DIGEST-MD5, NTLM, XOAUTH, XOAUTH2
   - IDLE, LITERAL+, UIDPLUS, ENABLE, UTF8=ACCEPT
@@ -41,7 +41,7 @@ A cross-platform .NET networking library providing **client and server component
   - TOP, USER, UIDL
 
 - **IMAP Server**
-  - IMAP4rev2,
+  - IMAP4rev2
   - STARTTLS
   - Authentication: OAUTHBEARER, PLAIN, LOGIN, CRAM-MD5, DIGEST-MD5
   - NAMESPACE, QUOTA, ACL, IDLE, ENABLE, UTF8=ACCEPT, SASL-IR, UIDPLUS
