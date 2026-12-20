@@ -32,6 +32,18 @@ A cross‑platform .NET networking library providing **client and server compone
 
 ## Version
 
+### 10.9.0 (xx.12.2026)
+
+**MIME Internationalization Improvements**
+
+- Introduced `HeaderEncoding` with `Utf8` and `AsciiIfPossible` modes for automatic header encoding selection.
+- Added the shared `AddrSpec` type for SMTP and MIME address handling, including IDNA normalization and Unicode local-part support.
+- Updated MIME mailbox, address-list, group, and Received header serialization.
+- Improved MIME header parsing and preservation of original serialized values.
+- Added RequiresUtf8 support to identify addresses and headers that cannot be represented using ASCII-compatible encoding, 
+  such as email addresses with Unicode local-parts (jüri@example.com).
+
+
 ### 10.8.0 (17.12.2026)
 
 #### SMTP Client/Server
