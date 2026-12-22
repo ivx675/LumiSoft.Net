@@ -36,6 +36,9 @@ namespace LumiSoft.Net.Mail
             this.Header.FieldsProvider.HeaderFields.Add("Return-Path",typeof(Mail_h_ReturnPath));
             this.Header.FieldsProvider.HeaderFields.Add("Received",typeof(Mail_h_Received));
             this.Header.FieldsProvider.HeaderFields.Add("Disposition-Notification-To",typeof(Mail_h_MailboxList));
+            this.Header.FieldsProvider.HeaderFields.Add("Subject",typeof(MIME_h_Unstructured));
+            this.Header.FieldsProvider.HeaderFields.Add("Comments",typeof(MIME_h_Unstructured));
+            this.Header.FieldsProvider.HeaderFields.Add("Keywords",typeof(MIME_h_Unstructured));
         }
 
         #region override method Dispose
@@ -800,7 +803,7 @@ namespace LumiSoft.Net.Mail
                 MIME_h? h = this.Header.GetFirst("Date");
                 if(h != null){
                     try{
-                        return MIME_Utils.ParseRfc2822DateTime(((MIME_h_Unstructured)h).Value);
+                        return MIME_Utils.ParseRfc2822DateTime(((MIME_h_Generic)h).Value);
                     }
                     catch{
                         throw new ParseException("Header field 'Date' parsing failed.");
@@ -822,10 +825,10 @@ namespace LumiSoft.Net.Mail
                 else{
                     MIME_h? h = this.Header.GetFirst("Date");
                     if(h == null){
-                        this.Header.Add(new MIME_h_Unstructured("Date",MIME_Utils.DateTimeToRfc2822(value.Value)));
+                        this.Header.Add(new MIME_h_Generic("Date",MIME_Utils.DateTimeToRfc2822(value.Value)));
                     }
                     else{
-                        this.Header.ReplaceFirst(new MIME_h_Unstructured("Date",MIME_Utils.DateTimeToRfc2822(value.Value)));
+                        this.Header.ReplaceFirst(new MIME_h_Generic("Date",MIME_Utils.DateTimeToRfc2822(value.Value)));
                     }
                 }
             }
@@ -1180,7 +1183,7 @@ namespace LumiSoft.Net.Mail
 
                 MIME_h? h = this.Header.GetFirst("Message-ID");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -1198,10 +1201,10 @@ namespace LumiSoft.Net.Mail
                 else{
                     MIME_h? h = this.Header.GetFirst("Message-ID");
                     if(h == null){
-                        this.Header.Add(new MIME_h_Unstructured("Message-ID",value));
+                        this.Header.Add(new MIME_h_Generic("Message-ID",value));
                     }
                     else{
-                        this.Header.ReplaceFirst(new MIME_h_Unstructured("Message-ID",value));
+                        this.Header.ReplaceFirst(new MIME_h_Generic("Message-ID",value));
                     }
                 }
             }
@@ -1227,7 +1230,7 @@ namespace LumiSoft.Net.Mail
 
                 MIME_h? h = this.Header.GetFirst("In-Reply-To");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -1245,10 +1248,10 @@ namespace LumiSoft.Net.Mail
                 else{
                     MIME_h? h = this.Header.GetFirst("In-Reply-To");
                     if(h == null){
-                        this.Header.Add(new MIME_h_Unstructured("In-Reply-To",value));
+                        this.Header.Add(new MIME_h_Generic("In-Reply-To",value));
                     }
                     else{
-                        this.Header.ReplaceFirst(new MIME_h_Unstructured("In-Reply-To",value));
+                        this.Header.ReplaceFirst(new MIME_h_Generic("In-Reply-To",value));
                     }
                 }
             }
@@ -1276,7 +1279,7 @@ namespace LumiSoft.Net.Mail
 
                 MIME_h? h = this.Header.GetFirst("References");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -1294,10 +1297,10 @@ namespace LumiSoft.Net.Mail
                 else{
                     MIME_h? h = this.Header.GetFirst("References");
                     if(h == null){
-                        this.Header.Add(new MIME_h_Unstructured("References",value));
+                        this.Header.Add(new MIME_h_Generic("References",value));
                     }
                     else{
-                        this.Header.ReplaceFirst(new MIME_h_Unstructured("References",value));
+                        this.Header.ReplaceFirst(new MIME_h_Generic("References",value));
                     }
                 }
             }
@@ -1471,7 +1474,7 @@ namespace LumiSoft.Net.Mail
                 MIME_h? h = this.Header.GetFirst("Resent-Date");
                 if(h != null){
                     try{
-                        return MIME_Utils.ParseRfc2822DateTime(((MIME_h_Unstructured)h).Value);
+                        return MIME_Utils.ParseRfc2822DateTime(((MIME_h_Generic)h).Value);
                     }
                     catch{
                         throw new ParseException("Header field 'Resent-Date' parsing failed.");
@@ -1493,10 +1496,10 @@ namespace LumiSoft.Net.Mail
                 else{
                     MIME_h? h = this.Header.GetFirst("Resent-Date");
                     if(h == null){
-                        this.Header.Add(new MIME_h_Unstructured("Resent-Date",MIME_Utils.DateTimeToRfc2822(value.Value)));
+                        this.Header.Add(new MIME_h_Generic("Resent-Date",MIME_Utils.DateTimeToRfc2822(value.Value)));
                     }
                     else{
-                        this.Header.ReplaceFirst(new MIME_h_Unstructured("Resent-Date",MIME_Utils.DateTimeToRfc2822(value.Value)));
+                        this.Header.ReplaceFirst(new MIME_h_Generic("Resent-Date",MIME_Utils.DateTimeToRfc2822(value.Value)));
                     }
                 }
             }
@@ -1848,7 +1851,7 @@ namespace LumiSoft.Net.Mail
 
                 MIME_h? h = this.Header.GetFirst("Resent-Message-ID");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -1866,10 +1869,10 @@ namespace LumiSoft.Net.Mail
                 else{
                     MIME_h? h = this.Header.GetFirst("Resent-Message-ID");
                     if(h == null){
-                        this.Header.Add(new MIME_h_Unstructured("Resent-Message-ID",value));
+                        this.Header.Add(new MIME_h_Generic("Resent-Message-ID",value));
                     }
                     else{
-                        this.Header.ReplaceFirst(new MIME_h_Unstructured("Resent-Message-ID",value));
+                        this.Header.ReplaceFirst(new MIME_h_Generic("Resent-Message-ID",value));
                     }
                 }
             }
@@ -2056,7 +2059,7 @@ namespace LumiSoft.Net.Mail
 
                 MIME_h? h = this.Header.GetFirst("Accept-Language");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -2074,10 +2077,10 @@ namespace LumiSoft.Net.Mail
                 else{
                     MIME_h? h = this.Header.GetFirst("Accept-Language");
                     if(h == null){
-                        this.Header.Add(new MIME_h_Unstructured("Accept-Language",value));
+                        this.Header.Add(new MIME_h_Generic("Accept-Language",value));
                     }
                     else{
-                        this.Header.ReplaceFirst(new MIME_h_Unstructured("Accept-Language",value));
+                        this.Header.ReplaceFirst(new MIME_h_Generic("Accept-Language",value));
                     }
                 }
             }
@@ -2104,7 +2107,7 @@ namespace LumiSoft.Net.Mail
 
                 MIME_h? h = this.Header.GetFirst("Original-Message-ID");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -2122,10 +2125,10 @@ namespace LumiSoft.Net.Mail
                 else{
                     MIME_h? h = this.Header.GetFirst("Original-Message-ID");
                     if(h == null){
-                        this.Header.Add(new MIME_h_Unstructured("Original-Message-ID",value));
+                        this.Header.Add(new MIME_h_Generic("Original-Message-ID",value));
                     }
                     else{
-                        this.Header.ReplaceFirst(new MIME_h_Unstructured("Original-Message-ID",value));
+                        this.Header.ReplaceFirst(new MIME_h_Generic("Original-Message-ID",value));
                     }
                 }
             }
@@ -2157,7 +2160,7 @@ namespace LumiSoft.Net.Mail
 
                 MIME_h? h = this.Header.GetFirst("List-Archive");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -2175,10 +2178,10 @@ namespace LumiSoft.Net.Mail
                 else{
                     MIME_h? h = this.Header.GetFirst("List-Archive");
                     if(h == null){
-                        this.Header.Add(new MIME_h_Unstructured("List-Archive",value));
+                        this.Header.Add(new MIME_h_Generic("List-Archive",value));
                     }
                     else{
-                        this.Header.ReplaceFirst(new MIME_h_Unstructured("List-Archive",value));
+                        this.Header.ReplaceFirst(new MIME_h_Generic("List-Archive",value));
                     }
                 }
             }
@@ -2205,7 +2208,7 @@ namespace LumiSoft.Net.Mail
 
                 MIME_h? h = this.Header.GetFirst("List-Help");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -2223,10 +2226,10 @@ namespace LumiSoft.Net.Mail
                 else{
                     MIME_h? h = this.Header.GetFirst("List-Help");
                     if(h == null){
-                        this.Header.Add(new MIME_h_Unstructured("List-Help",value));
+                        this.Header.Add(new MIME_h_Generic("List-Help",value));
                     }
                     else{
-                        this.Header.ReplaceFirst(new MIME_h_Unstructured("List-Help",value));
+                        this.Header.ReplaceFirst(new MIME_h_Generic("List-Help",value));
                     }
                 }
             }
@@ -2253,7 +2256,7 @@ namespace LumiSoft.Net.Mail
 
                 MIME_h? h = this.Header.GetFirst("List-ID");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -2271,10 +2274,10 @@ namespace LumiSoft.Net.Mail
                 else{
                     MIME_h? h = this.Header.GetFirst("List-ID");
                     if(h == null){
-                        this.Header.Add(new MIME_h_Unstructured("List-ID",value));
+                        this.Header.Add(new MIME_h_Generic("List-ID",value));
                     }
                     else{
-                        this.Header.ReplaceFirst(new MIME_h_Unstructured("List-ID",value));
+                        this.Header.ReplaceFirst(new MIME_h_Generic("List-ID",value));
                     }
                 }
             }
@@ -2300,7 +2303,7 @@ namespace LumiSoft.Net.Mail
 
                 MIME_h? h = this.Header.GetFirst("List-Owner");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -2318,10 +2321,10 @@ namespace LumiSoft.Net.Mail
                 else{
                     MIME_h? h = this.Header.GetFirst("List-Owner");
                     if(h == null){
-                        this.Header.Add(new MIME_h_Unstructured("List-Owner",value));
+                        this.Header.Add(new MIME_h_Generic("List-Owner",value));
                     }
                     else{
-                        this.Header.ReplaceFirst(new MIME_h_Unstructured("List-Owner",value));
+                        this.Header.ReplaceFirst(new MIME_h_Generic("List-Owner",value));
                     }
                 }
             }
@@ -2347,7 +2350,7 @@ namespace LumiSoft.Net.Mail
 
                 MIME_h? h = this.Header.GetFirst("List-Post");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -2365,10 +2368,10 @@ namespace LumiSoft.Net.Mail
                 else{
                     MIME_h? h = this.Header.GetFirst("List-Post");
                     if(h == null){
-                        this.Header.Add(new MIME_h_Unstructured("List-Post",value));
+                        this.Header.Add(new MIME_h_Generic("List-Post",value));
                     }
                     else{
-                        this.Header.ReplaceFirst(new MIME_h_Unstructured("List-Post",value));
+                        this.Header.ReplaceFirst(new MIME_h_Generic("List-Post",value));
                     }
                 }
             }
@@ -2394,7 +2397,7 @@ namespace LumiSoft.Net.Mail
 
                 MIME_h? h = this.Header.GetFirst("List-Subscribe");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -2412,10 +2415,10 @@ namespace LumiSoft.Net.Mail
                 else{
                     MIME_h? h = this.Header.GetFirst("List-Subscribe");
                     if(h == null){
-                        this.Header.Add(new MIME_h_Unstructured("List-Subscribe",value));
+                        this.Header.Add(new MIME_h_Generic("List-Subscribe",value));
                     }
                     else{
-                        this.Header.ReplaceFirst(new MIME_h_Unstructured("List-Subscribe",value));
+                        this.Header.ReplaceFirst(new MIME_h_Generic("List-Subscribe",value));
                     }
                 }
             }
@@ -2441,7 +2444,7 @@ namespace LumiSoft.Net.Mail
 
                 MIME_h? h = this.Header.GetFirst("List-Unsubscribe");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -2459,10 +2462,10 @@ namespace LumiSoft.Net.Mail
                 else{
                     MIME_h? h = this.Header.GetFirst("List-Unsubscribe");
                     if(h == null){
-                        this.Header.Add(new MIME_h_Unstructured("List-Unsubscribe",value));
+                        this.Header.Add(new MIME_h_Generic("List-Unsubscribe",value));
                     }
                     else{
-                        this.Header.ReplaceFirst(new MIME_h_Unstructured("List-Unsubscribe",value));
+                        this.Header.ReplaceFirst(new MIME_h_Generic("List-Unsubscribe",value));
                     }
                 }
             }
@@ -2518,7 +2521,7 @@ namespace LumiSoft.Net.Mail
 
                 MIME_h? h = this.Header.GetFirst("Importance");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -2536,10 +2539,10 @@ namespace LumiSoft.Net.Mail
                 else{
                     MIME_h? h = this.Header.GetFirst("Importance");
                     if(h == null){
-                        this.Header.Add(new MIME_h_Unstructured("Importance",value));
+                        this.Header.Add(new MIME_h_Generic("Importance",value));
                     }
                     else{
-                        this.Header.ReplaceFirst(new MIME_h_Unstructured("Importance",value));
+                        this.Header.ReplaceFirst(new MIME_h_Generic("Importance",value));
                     }
                 }
             }
@@ -2565,7 +2568,7 @@ namespace LumiSoft.Net.Mail
 
                 MIME_h? h = this.Header.GetFirst("Priority");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -2583,10 +2586,10 @@ namespace LumiSoft.Net.Mail
                 else{
                     MIME_h? h = this.Header.GetFirst("Priority");
                     if(h == null){
-                        this.Header.Add(new MIME_h_Unstructured("Priority",value));
+                        this.Header.Add(new MIME_h_Generic("Priority",value));
                     }
                     else{
-                        this.Header.ReplaceFirst(new MIME_h_Unstructured("Priority",value));
+                        this.Header.ReplaceFirst(new MIME_h_Generic("Priority",value));
                     }
                 }
             }

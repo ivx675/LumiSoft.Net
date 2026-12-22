@@ -18,7 +18,7 @@ namespace LumiSoft.Net.MIME
         /// </summary>
         public MIME_h_Provider()
         {
-            m_pDefaultHeaderField = typeof(MIME_h_Unstructured);
+            m_pDefaultHeaderField = typeof(MIME_h_Generic);
 
             m_pHeadrFields = new Dictionary<string,Type>(StringComparer.OrdinalIgnoreCase);
             m_pHeadrFields.Add("Content-Type",typeof(MIME_h_ContentType));

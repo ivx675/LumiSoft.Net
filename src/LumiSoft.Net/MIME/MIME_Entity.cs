@@ -31,6 +31,7 @@ namespace LumiSoft.Net.MIME
         public MIME_Entity()
         {
             m_pHeader = new MIME_h_Collection(new MIME_h_Provider());
+            this.Header.FieldsProvider.HeaderFields.Add("ContentDescription",typeof(MIME_h_Unstructured));
         }
 
         #region method Dispose
@@ -951,7 +952,7 @@ namespace LumiSoft.Net.MIME
 
                 MIME_h? h = m_pHeader.GetFirst("MIME-Version");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -969,11 +970,11 @@ namespace LumiSoft.Net.MIME
                 else{
                     MIME_h? h = m_pHeader.GetFirst("MIME-Version");
                     if(h == null){
-                        h = new MIME_h_Unstructured("MIME-Version",value);
+                        h = new MIME_h_Generic("MIME-Version",value);
                         m_pHeader.Add(h);
                     }
                     else{
-                        ((MIME_h_Unstructured)h).Value = value;
+                        ((MIME_h_Generic)h).Value = value;
                     }
                 }
             }
@@ -999,7 +1000,7 @@ namespace LumiSoft.Net.MIME
 
                 MIME_h? h = m_pHeader.GetFirst("Content-ID");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -1017,11 +1018,11 @@ namespace LumiSoft.Net.MIME
                 else{
                     MIME_h? h = m_pHeader.GetFirst("Content-ID");
                     if(h == null){
-                        h = new MIME_h_Unstructured("Content-ID",value);
+                        h = new MIME_h_Generic("Content-ID",value);
                         m_pHeader.Add(h);
                     }
                     else{
-                        ((MIME_h_Unstructured)h).Value = value;
+                        ((MIME_h_Generic)h).Value = value;
                     }
                 }
             }
@@ -1098,7 +1099,7 @@ namespace LumiSoft.Net.MIME
 
                 MIME_h? h = m_pHeader.GetFirst("Content-Transfer-Encoding");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value.Trim();
+                    return ((MIME_h_Generic)h).Value.Trim();
                 }
                 else{
                     return null;
@@ -1116,11 +1117,11 @@ namespace LumiSoft.Net.MIME
                 else{
                     MIME_h? h = m_pHeader.GetFirst("Content-Transfer-Encoding");
                     if(h == null){
-                        h = new MIME_h_Unstructured("Content-Transfer-Encoding",value);
+                        h = new MIME_h_Generic("Content-Transfer-Encoding",value);
                         m_pHeader.Add(h);
                     }
                     else{
-                        ((MIME_h_Unstructured)h).Value = value;
+                        ((MIME_h_Generic)h).Value = value;
                     }
                 }
             }
@@ -1201,7 +1202,7 @@ namespace LumiSoft.Net.MIME
 
                 MIME_h? h = m_pHeader.GetFirst("Content-Base");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -1219,11 +1220,11 @@ namespace LumiSoft.Net.MIME
                 else{
                     MIME_h? h = m_pHeader.GetFirst("Content-Base");
                     if(h == null){
-                        h = new MIME_h_Unstructured("Content-Base",value);
+                        h = new MIME_h_Generic("Content-Base",value);
                         m_pHeader.Add(h);
                     }
                     else{
-                        ((MIME_h_Unstructured)h).Value = value;
+                        ((MIME_h_Generic)h).Value = value;
                     }
                 }
             }
@@ -1251,7 +1252,7 @@ namespace LumiSoft.Net.MIME
 
                 MIME_h? h = m_pHeader.GetFirst("Content-Location");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -1269,11 +1270,11 @@ namespace LumiSoft.Net.MIME
                 else{
                     MIME_h? h = m_pHeader.GetFirst("Content-Location");
                     if(h == null){
-                        h = new MIME_h_Unstructured("Content-Location",value);
+                        h = new MIME_h_Generic("Content-Location",value);
                         m_pHeader.Add(h);
                     }
                     else{
-                        ((MIME_h_Unstructured)h).Value = value;
+                        ((MIME_h_Generic)h).Value = value;
                     }
                 }
             }
@@ -1300,7 +1301,7 @@ namespace LumiSoft.Net.MIME
 
                 MIME_h? h = m_pHeader.GetFirst("Content-features");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -1318,11 +1319,11 @@ namespace LumiSoft.Net.MIME
                 else{
                     MIME_h? h = m_pHeader.GetFirst("Content-features");
                     if(h == null){
-                        h = new MIME_h_Unstructured("Content-features",value);
+                        h = new MIME_h_Generic("Content-features",value);
                         m_pHeader.Add(h);
                     }
                     else{
-                        ((MIME_h_Unstructured)h).Value = value;
+                        ((MIME_h_Generic)h).Value = value;
                     }
                 }
             }
@@ -1407,7 +1408,7 @@ namespace LumiSoft.Net.MIME
 
                 MIME_h? h = m_pHeader.GetFirst("Content-Language");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -1425,11 +1426,11 @@ namespace LumiSoft.Net.MIME
                 else{
                     MIME_h? h = m_pHeader.GetFirst("Content-Language");
                     if(h == null){
-                        h = new MIME_h_Unstructured("Content-Language",value);
+                        h = new MIME_h_Generic("Content-Language",value);
                         m_pHeader.Add(h);
                     }
                     else{
-                        ((MIME_h_Unstructured)h).Value = value;
+                        ((MIME_h_Generic)h).Value = value;
                     }
                 }
             }
@@ -1455,7 +1456,7 @@ namespace LumiSoft.Net.MIME
 
                 MIME_h? h = m_pHeader.GetFirst("Content-Alternative");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -1473,11 +1474,11 @@ namespace LumiSoft.Net.MIME
                 else{
                     MIME_h? h = m_pHeader.GetFirst("Content-Alternative");
                     if(h == null){
-                        h = new MIME_h_Unstructured("Content-Alternative",value);
+                        h = new MIME_h_Generic("Content-Alternative",value);
                         m_pHeader.Add(h);
                     }
                     else{
-                        ((MIME_h_Unstructured)h).Value = value;
+                        ((MIME_h_Generic)h).Value = value;
                     }
                 }
             }
@@ -1503,7 +1504,7 @@ namespace LumiSoft.Net.MIME
 
                 MIME_h? h = m_pHeader.GetFirst("Content-MD5");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -1521,11 +1522,11 @@ namespace LumiSoft.Net.MIME
                 else{
                     MIME_h? h = m_pHeader.GetFirst("Content-MD5");
                     if(h == null){
-                        h = new MIME_h_Unstructured("Content-MD5",value);
+                        h = new MIME_h_Generic("Content-MD5",value);
                         m_pHeader.Add(h);
                     }
                     else{
-                        ((MIME_h_Unstructured)h).Value = value;
+                        ((MIME_h_Generic)h).Value = value;
                     }
                 }
             }
@@ -1552,7 +1553,7 @@ namespace LumiSoft.Net.MIME
 
                 MIME_h? h = m_pHeader.GetFirst("Content-Duration");
                 if(h != null){
-                    return ((MIME_h_Unstructured)h).Value;
+                    return ((MIME_h_Generic)h).Value;
                 }
                 else{
                     return null;
@@ -1570,11 +1571,11 @@ namespace LumiSoft.Net.MIME
                 else{
                     MIME_h? h = m_pHeader.GetFirst("Content-Duration");
                     if(h == null){
-                        h = new MIME_h_Unstructured("Content-Duration",value);
+                        h = new MIME_h_Generic("Content-Duration",value);
                         m_pHeader.Add(h);
                     }
                     else{
-                        ((MIME_h_Unstructured)h).Value = value;
+                        ((MIME_h_Generic)h).Value = value;
                     }
                 }
             }

@@ -105,8 +105,8 @@ namespace LumiSoft.Net.MIME
         /// </param>
         /// <returns>The serialized header field.</returns>
         public override string ToString(HeaderEncoding encoding,bool reEncode)
-        {// FIX ME: reEncode pointless here ?
-            if(!reEncode && m_ParseValue != null){
+        {
+            if(m_ParseValue != null){
                 return m_ParseValue;
             }
             else{
