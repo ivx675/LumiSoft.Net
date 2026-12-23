@@ -880,10 +880,10 @@ namespace LumiSoft.Net.SMTP.Client
         /// string to use the null reverse-path ("&lt;&gt;").
         /// </param>
         /// <param name="messageSize">
-        /// The message size in bytes. A value less than or equal to zero indicates
-        /// that no <c>SIZE</c> parameter should be sent. The <c>SIZE</c> parameter
-        /// is included only when the server advertises support for the extension
-        /// and a positive value is specified.
+        /// Optional message size in bytes. When specified as a positive value,
+        /// the SIZE parameter is included if the server supports the extension.
+        /// When <c>null</c> or zero, the SIZE parameter is omitted.
+        /// The default value is <c>null</c>.
         /// </param>
         /// <param name="ret">
         /// The delivery status notification return option. The default value is
@@ -934,7 +934,7 @@ namespace LumiSoft.Net.SMTP.Client
         /// </para>
         /// <para>
         /// This method is a synchronous wrapper around
-        /// <see cref="MailFromAsync(string,long,SMTP_t_DSN_Ret,string?,bool,CancellationToken)"/>
+        /// <see cref="MailFromAsync(string,long?,SMTP_t_DSN_Ret,string?,bool,CancellationToken)"/>
         /// and provides identical behavior.
         /// </para>
         /// <para>
@@ -950,7 +950,7 @@ namespace LumiSoft.Net.SMTP.Client
         /// </returns>
         public SMTP_ServerResponse MailFrom(
             string from,
-            long messageSize,
+            long? messageSize = null,
             SMTP_t_DSN_Ret ret = SMTP_t_DSN_Ret.NotSpecified,
             string? envid = null,
             bool smtpUtf8 = false)
@@ -982,10 +982,10 @@ namespace LumiSoft.Net.SMTP.Client
         /// string to use the null reverse-path ("&lt;&gt;").
         /// </param>
         /// <param name="messageSize">
-        /// The message size in bytes. A value less than or equal to zero indicates
-        /// that no <c>SIZE</c> parameter should be sent. The <c>SIZE</c> parameter
-        /// is included only when the server advertises support for the extension
-        /// and a positive value is specified.
+        /// Optional message size in bytes. When specified as a positive value,
+        /// the SIZE parameter is included if the server supports the extension.
+        /// When <c>null</c> or zero, the SIZE parameter is omitted.
+        /// The default value is <c>null</c>.
         /// </param>
         /// <param name="ret">
         /// The delivery status notification return option. The default value is
@@ -1064,7 +1064,7 @@ namespace LumiSoft.Net.SMTP.Client
         /// </returns>
         public async ValueTask<SMTP_ServerResponse> MailFromAsync(
             string from,
-            long messageSize,
+            long? messageSize = null,
             SMTP_t_DSN_Ret ret = SMTP_t_DSN_Ret.NotSpecified,
             string? envid = null,
             bool smtpUtf8 = false,
@@ -1102,7 +1102,7 @@ namespace LumiSoft.Net.SMTP.Client
 
                 if (!smtpUtf8 && address.RequiresUtf8) {
                     throw new ArgumentException(
-                        "SMTPUTF8 must be enabled when the sender address contains UTF-8 characters.",
+                        "SMTPUTF8 must be enabled when the sender address contains a non-ASCII local part.",
                         nameof(smtpUtf8));
                 }
 
@@ -1387,7 +1387,7 @@ namespace LumiSoft.Net.SMTP.Client
                 rcpt = "RCPT TO:" ( "<Postmaster@" Domain ">" / "<Postmaster>" / Forward-path ) [SP Rcpt-parameters] CRLF
 
 			    Examples:
-			        RCPT TO:<ivar@lumisoft.ee>
+			        RCPT TO:<user@domain.com>
             
                 RFC 3461 adds NOTIFY and ORCPT parameters.
 			*/
@@ -1395,7 +1395,7 @@ namespace LumiSoft.Net.SMTP.Client
             AddrSpec address = AddrSpec.Parse(to);
             if (!m_pMailFrom.SmtpUtf8 == true && address.RequiresUtf8) {
                 throw new ArgumentException(
-                    "The recipient address contains UTF-8 characters, but SMTPUTF8 was not specified in the MAIL FROM command.");
+                    "The recipient address contains a non-ASCII local part, but SMTPUTF8 was not specified in the MAIL FROM command.");
             }
 
             StringBuilder cmd = new StringBuilder();
@@ -2173,7 +2173,7 @@ namespace LumiSoft.Net.SMTP.Client
         /// Thrown when any SMTP command (EHLO/HELO, STARTTLS, AUTH, MAIL FROM, RCPT TO,
         /// or DATA/BDAT) receives a non‑successful reply from the server.
         /// </exception>
-        public static ValueTask QuickSend(
+        public static void QuickSend(
             IPEndPoint? localEP,
             string? localHost,
             string host,
@@ -2188,7 +2188,24 @@ namespace LumiSoft.Net.SMTP.Client
             Mail_Message message,
             Logger? logger)
         {
-            return QuickSendAsync(localEP,localHost,host,port,addressFamily,security,sslOptions,userName,password,from,to,message,logger);
+            using var cts = new CancellationTokenSource(120 * 1000);
+
+            QuickSendAsync(
+                localEP,
+                localHost,
+                host,
+                port,
+                addressFamily,
+                security,
+                sslOptions,
+                userName,
+                password,
+                from,
+                to,
+                message,
+                logger,
+                cts.Token
+            ).GetAwaiter().GetResult();
         }
 
         /// <summary>
@@ -2245,6 +2262,11 @@ namespace LumiSoft.Net.SMTP.Client
         /// The SMTP envelope recipient list used in repeated <c>RCPT TO</c> commands.
         /// Cannot be <c>null</c> or empty.
         /// </param>
+        /// <param name="requiresUtf8">
+        /// Specifies whether SMTPUTF8 support is required for the envelope sender,
+        /// recipients, or message content. When <c>true</c>, the server must
+        /// advertise the SMTPUTF8 extension.
+        /// </param>
         /// <param name="message">
         /// The stream containing the message to send.  
         /// The message is sent starting from the stream’s current position.
@@ -2265,7 +2287,7 @@ namespace LumiSoft.Net.SMTP.Client
         /// Thrown when any SMTP command (EHLO/HELO, STARTTLS, AUTH, MAIL FROM, RCPT TO,
         /// or DATA/BDAT) receives a non‑successful reply from the server.
         /// </exception>
-        public static ValueTask QuickSend(
+        public static void QuickSend(
             IPEndPoint? localEP,
             string? localHost,
             string host,
@@ -2277,15 +2299,34 @@ namespace LumiSoft.Net.SMTP.Client
             string? password,
             string from,
             string[] to,
+            bool requiresUtf8,
             Stream message,
             Logger? logger)
         {
-            return QuickSendAsync(localEP,localHost,host,port,addressFamily,security,sslOptions,userName,password,from,to,message,logger);
+            using var cts = new CancellationTokenSource(120 * 1000);
+
+            QuickSendAsync(
+                localEP,
+                localHost,
+                host,
+                port,
+                addressFamily,
+                security,
+                sslOptions,
+                userName,
+                password,
+                from,
+                to,
+                requiresUtf8,
+                message,
+                logger,
+                cts.Token
+            ).GetAwaiter().GetResult();
         }
 
         #endregion
 
-        #region static method QuickSend
+        #region static method QuickSendAsync
 
         /// <summary>
         /// Sends an SMTP message to a remote server using a fully automated sequence that
@@ -2403,6 +2444,7 @@ namespace LumiSoft.Net.SMTP.Client
                     password,
                     from,
                     to,
+                    message.RequiresUtf8,
                     stream,
                     logger,
                     cancellationToken
@@ -2464,6 +2506,11 @@ namespace LumiSoft.Net.SMTP.Client
         /// The SMTP envelope recipient list used in repeated <c>RCPT TO</c> commands.
         /// Cannot be <c>null</c> or empty.
         /// </param>
+        /// <param name="smtpUtf8">
+        /// Specifies whether to use the SMTPUTF8 extension when sending the message.
+        /// Set to <c>true</c> if the envelope sender, any recipient address, or the
+        /// message itself requires SMTPUTF8 support.
+        /// </param>
         /// <param name="message">
         /// The stream containing the message to send.  
         /// The message is sent starting from the stream’s current position.
@@ -2504,6 +2551,7 @@ namespace LumiSoft.Net.SMTP.Client
             string? password,
             string from,
             string[] to,
+            bool smtpUtf8,
             Stream message,
             Logger? logger,
             CancellationToken cancellationToken = default)
@@ -2524,7 +2572,7 @@ namespace LumiSoft.Net.SMTP.Client
                 throw new ArgumentNullException("Argument 'message' cannot be null or empty.",nameof(message));
             }
 
-            long messageSize = message.CanSeek ? (message.Length - message.Position) : -1;
+            long? messageSize = message.CanSeek ? (message.Length - message.Position) : null;
 
             using(SMTP_Client smtp = new SMTP_Client()){
                 smtp.Logger = logger;
@@ -2537,7 +2585,7 @@ namespace LumiSoft.Net.SMTP.Client
                 if(!string.IsNullOrEmpty(userName) && !string.IsNullOrEmpty(password)){
                     await smtp.AuthAsync(smtp.AuthGetStrongestMethod(userName,password),cancellationToken);
                 }
-                await smtp.MailFromAsync(from,messageSize,cancellationToken: cancellationToken);
+                await smtp.MailFromAsync(from,messageSize,smtpUtf8: smtpUtf8,cancellationToken: cancellationToken);
                 foreach(string t in to){
                     await smtp.RcptToAsync(t,cancellationToken);
                 }
