@@ -1,4 +1,5 @@
 ﻿using LumiSoft.Net;
+using LumiSoft.Net.IO;
 using LumiSoft.Net.Log;
 using LumiSoft.Net.Mail;
 using LumiSoft.Net.POP3.Client;
@@ -32,7 +33,23 @@ namespace SMTP_Client_Console
                     "This is test message.",
                     null,
                     null
-                );
+                );                
+
+                /*
+                   If the local part of a From or To address contains Unicode characters
+                   (e.g., särg@domain.com), the SMTP server must support SMTPUTF8.
+                   Unicode domain names can be encoded using IDN (Punycode) and do not
+                   require SMTPUTF8 support.
+                 
+                   When sending a Mail_Message, use its RequiresUtf8 property to determine
+                   whether SMTPUTF8 support is required.
+                */
+                bool requiresUtf8 = message.RequiresUtf8;
+
+                // Serialize message to stream.
+                var messageStream = new MemoryStreamEx();
+                await message.ToStreamAsync(messageStream);
+                messageStream.Position = 0;
 
                 //------ Quick send -----------------------------------------------------------------------------------
                 Logger logger = new Logger();
@@ -90,22 +107,23 @@ namespace SMTP_Client_Console
                     }
 
                     // Supported auth:
-                    // AUTH_SASL_Client_CramMd5
-                    // AUTH_SASL_Client_DigestMd5
                     // AUTH_SASL_Client_Plain
                     // AUTH_SASL_Client_Login
-                    // AUTH_SASL_Client_Ntlm
                     // AUTH_SASL_Client_XOAuth
                     // AUTH_SASL_Client_XOAuth2
+                    // AUTH_SASL_Client_Ntlm
+                    // AUTH_SASL_Client_CramMd5
+                    // AUTH_SASL_Client_DigestMd5
                     await smtpClient.AuthAsync(
                         smtpClient.AuthGetStrongestMethod(userName,password) // Selects the strongest auth method server supports
                     );
 
-                    await smtpClient.MailFromAsync(from,-1);
+                    
+                    await smtpClient.MailFromAsync(from,messageStream.Length,smtpUtf8:requiresUtf8);
 
                     await smtpClient.RcptToAsync(to);
 
-                    await smtpClient.SendMessageAsync(message,true);
+                    await smtpClient.SendMessageAsync(messageStream,true);
                 }                
                 //-----------------------------------------------------------------------------------------------------
             }
