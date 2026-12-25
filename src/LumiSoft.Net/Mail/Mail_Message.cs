@@ -39,6 +39,7 @@ namespace LumiSoft.Net.Mail
             this.Header.FieldsProvider.HeaderFields.Add("Subject",typeof(MIME_h_Unstructured));
             this.Header.FieldsProvider.HeaderFields.Add("Comments",typeof(MIME_h_Unstructured));
             this.Header.FieldsProvider.HeaderFields.Add("Keywords",typeof(MIME_h_Unstructured));
+            this.Header.FieldsProvider.HeaderFields.Add("DKIM-Signature",typeof(Mail_h_DkimSignature));
         }
 
         #region override method Dispose
@@ -2621,6 +2622,46 @@ namespace LumiSoft.Net.Mail
 
         // Not for general use
         // public string OriginatorReturnAddress
+
+        /// <summary>
+        /// Gets the DKIM-Signature header fields.
+        /// </summary>
+        /// <remarks>
+        /// A message may contain multiple DKIM-Signature header fields.
+        /// Returns an empty array if no DKIM-Signature header fields are present.
+        /// This property does not perform cryptographic signature verification.
+        /// Defined in RFC 6376.
+        /// </remarks>
+        /// <exception cref="ObjectDisposedException">
+        /// Thrown when this object has been disposed.
+        /// </exception>
+        /// <exception cref="ParseException">
+        /// Thrown when a DKIM-Signature header field cannot be parsed.
+        /// </exception>
+        public Mail_h_DkimSignature[] DkimSignatures
+        {
+            get{
+                if(this.IsDisposed){
+                    throw new ObjectDisposedException(this.GetType().Name);
+                }
+
+                MIME_h[] h = this.Header["DKIM-Signature"];
+                if(h == null || h.Length == 0){
+                    return Array.Empty<Mail_h_DkimSignature>();
+                }
+
+                List<Mail_h_DkimSignature> retVal = new List<Mail_h_DkimSignature>();
+                for(int i=0;i<h.Length;i++){
+                    if(h[i] is not Mail_h_DkimSignature signature){
+                        throw new ParseException("Header field 'DKIM-Signature' parsing failed.");
+                    }
+
+                    retVal.Add(signature);
+                }
+
+                return retVal.ToArray();
+            }
+        }
 
 
         /// <summary>
