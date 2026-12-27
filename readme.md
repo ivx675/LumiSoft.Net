@@ -65,7 +65,7 @@ A cross-platform .NET networking library providing **client and server component
 
 ## Version
 
-### 10.9.0 (xx.12.2026)
+### 10.9.0 (27.12.2026)
 
 **MIME Internationalization Improvements**
 
@@ -76,18 +76,6 @@ A cross-platform .NET networking library providing **client and server component
 - Added RequiresUtf8 support to identify addresses and headers that cannot be represented using ASCII-compatible encoding, 
   such as email addresses with Unicode local-parts (jüri@example.com). 
   Unicode domain names alone do not require UTF-8 because they can be encoded using IDNA (Punycode).
-
-
-
-### 10.8.0 (17.12.2026)
-
-#### SMTP Client/Server
-- Added automatic IDNA encoding and decoding of internationalized domain names in MAIL FROM and RCPT TO addresses.
-
-#### Other
-- Cleaned up and removed deprecated code. (SIP, SDP, RTP, Media, SMTP Relay, UDP)
-
-  For SMTP Relay replacement, see lsMailServer project how to implement it: https://github.com/ivx675/lsMailServer/blob/master/src/lsMailServer/Services/SmtpRelayService.cs
 
 
 #### For complete version history, see [changelog](https://github.com/ivx675/LumiSoft.Net/blob/master/changelog.md)
