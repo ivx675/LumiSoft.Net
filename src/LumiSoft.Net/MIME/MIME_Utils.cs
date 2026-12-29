@@ -455,6 +455,121 @@ namespace LumiSoft.Net.MIME
         }
 
         #endregion
+        
+        #region static method StripCommentsOutsideQuotes
+
+        /// <summary>
+        /// Removes parenthetical RFC 5322 comments outside quoted strings while
+        /// preserving quoted strings and <c>quoted-pair</c> escapes.
+        /// </summary>
+        /// <param name="input">The raw or unfolded header string.</param>
+        /// <returns>The header string with unquoted comments removed.</returns>
+        public static string StripCommentsOutsideQuotes(string input)
+        {
+            if (string.IsNullOrEmpty(input)) {
+                return input;
+            }
+
+            var sb = new System.Text.StringBuilder(input.Length);
+            bool inQuotes = false;
+            int commentDepth = 0;
+
+            for (int i = 0; i < input.Length; i++) {
+                char c = input[i];
+
+                if (commentDepth > 0) {
+                    if (c == '\\' && i + 1 < input.Length) {
+                        i++;
+                    }
+                    else if (c == '(') {
+                        commentDepth++;
+                    }
+                    else if (c == ')') {
+                        commentDepth--;
+                    }
+
+                    continue;
+                }
+
+                if (c == '\\') {
+                    sb.Append(c);
+                    if (i + 1 < input.Length) {
+                        sb.Append(input[++i]);
+                    }
+
+                    continue;
+                }
+
+                if (c == '"') {
+                    inQuotes = !inQuotes;
+                    sb.Append(c);
+                    continue;
+                }
+
+                if (c == '(' && !inQuotes) {
+                    commentDepth = 1;
+                    continue;
+                }
+
+                sb.Append(c);
+            }
+
+            return sb.ToString();
+        }
+
+        #endregion
+
+        #region static method NeedsQuoting
+
+        /// <summary>
+        /// Determines whether an RFC 5322 display name or phrase requires quoting
+        /// as a <c>quoted-string</c> rather than unquoted <c>atom</c> tokens.
+        /// </summary>
+        internal static bool NeedsQuoting(string value)
+        {
+            if (string.IsNullOrEmpty(value)) {
+                return true;
+            }
+
+            bool hasNonWhitespace = false;
+
+            for (int i = 0; i < value.Length; i++) {
+                char c = value[i];
+
+                if (c == ' ' || c == '\t') {
+                    continue;
+                }
+
+                hasNonWhitespace = true;
+
+                // Controls, DEL, or RFC 5322 specials (RFC 5322 §3.2.3 / §3.2.4).
+                if (c < 0x21 || c == 0x7F) {
+                    return true;
+                }
+
+                switch (c) {
+                    case '(':
+                    case ')':
+                    case '<':
+                    case '>':
+                    case '[':
+                    case ']':
+                    case ':':
+                    case ';':
+                    case '@':
+                    case '\\':
+                    case ',':
+                    case '.':
+                    case '"':
+                        return true;
+                }
+            }
+
+            return !hasNonWhitespace;
+        }
+
+        #endregion
+
 
 
         #region static method CreateMessageID
