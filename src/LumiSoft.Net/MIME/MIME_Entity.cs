@@ -31,7 +31,7 @@ namespace LumiSoft.Net.MIME
         public MIME_Entity()
         {
             m_pHeader = new MIME_h_Collection(new MIME_h_Provider());
-            this.Header.FieldsProvider.HeaderFields.Add("ContentDescription",typeof(MIME_h_Unstructured));
+            this.Header.FieldsProvider.HeaderFields.Add("Content-Description",typeof(MIME_h_Unstructured));
         }
 
         #region method Dispose
