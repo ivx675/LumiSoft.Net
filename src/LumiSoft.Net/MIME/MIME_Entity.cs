@@ -1128,19 +1128,18 @@ namespace LumiSoft.Net.MIME
         }
 
         /// <summary>
-        /// Gets or sets the Content-Type header field.
+        /// Gets or sets the <c>Content-Type</c> header field.
         /// </summary>
         /// <remarks>
         /// Specifies the media type and optional parameters of this MIME entity.
         /// Returns <see langword="null"/> if the header field is not present.
+        /// If parsing the existing <c>Content-Type</c> header field fails, falls back
+        /// to <c>application/octet-stream</c> when <see cref="ContentDisposition"/>
+        /// is available, or <c>text/plain</c> otherwise.
         /// Defined in RFC 2045, Section 5.
         /// </remarks>
         /// <exception cref="ObjectDisposedException">
         /// Thrown if the entity has been disposed.
-        /// </exception>
-        /// <exception cref="ParseException">
-        /// Thrown if the existing Content-Type header field cannot be represented
-        /// as a <see cref="MIME_h_ContentType"/>.
         /// </exception>
         public MIME_h_ContentType? ContentType
         {
@@ -1152,7 +1151,14 @@ namespace LumiSoft.Net.MIME
                 MIME_h? h = m_pHeader.GetFirst("Content-Type");
                 if(h != null){
                     if(!(h is MIME_h_ContentType)){
-                        throw new ParseException("Header field 'ContentType' parsing failed.");
+                        try {
+                            if(this.ContentDisposition != null) {
+                                return new MIME_h_ContentType("application/octet-stream");
+                            }
+                        }
+                        catch { }
+
+                        return new MIME_h_ContentType("text/plain");
                     }
 
                     return (MIME_h_ContentType)h;
