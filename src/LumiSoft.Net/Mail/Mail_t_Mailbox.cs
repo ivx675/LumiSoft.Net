@@ -1,6 +1,7 @@
 ﻿using LumiSoft.Net.MIME;
 using System;
 using System.Collections.Generic;
+using System.Net;
 using System.Text;
 
 namespace LumiSoft.Net.Mail
@@ -28,20 +29,34 @@ namespace LumiSoft.Net.Mail
         /// Initializes a new instance of the <see cref="Mail_t_Mailbox"/> class.
         /// </summary>
         /// <param name="displayName">The optional display name.</param>
-        /// <param name="address">The mailbox address.</param>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="address"/> is <see langword="null"/>.</exception>
+        /// <param name="address">The mailbox email address.</param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown if <paramref name="address"/> is <see langword="null"/>.
+        /// </exception>
         /// <exception cref="FormatException">
         /// Thrown if <paramref name="address"/> is not a valid email address.
         /// </exception>
-        public Mail_t_Mailbox(string? displayName,string address)
+        public Mail_t_Mailbox(string? displayName, string address)
+            : this(displayName, AddrSpec.Parse(address))
         {
-            if(address == null){
-                throw new ArgumentNullException(nameof(address));
-            }
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="Mail_t_Mailbox"/> class.
+        /// </summary>
+        /// <param name="displayName">The optional display name.</param>
+        /// <param name="address">The parsed mailbox email address.</param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown if <paramref name="address"/> is <see langword="null"/>.
+        /// </exception>
+        public Mail_t_Mailbox(string? displayName, AddrSpec address)
+        {
+            ArgumentNullException.ThrowIfNull(address);
 
             m_DisplayName = displayName;
-            m_pAddress    = AddrSpec.Parse(address);
+            m_pAddress = address;
         }
+
 
         #region static method Parse
 
@@ -52,7 +67,7 @@ namespace LumiSoft.Net.Mail
         /// <returns>The parsed mailbox.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is <see langword="null"/>.</exception>
         /// <exception cref="ParseException">Thrown when <paramref name="value"/> is not a valid mailbox.</exception>
-        public static Mail_t_Mailbox Parse(string value)
+        public new static Mail_t_Mailbox Parse(string value)
         {
             if(value == null){
                 throw new ArgumentNullException(nameof(value));
@@ -67,7 +82,15 @@ namespace LumiSoft.Net.Mail
                 }
                 // name-addr
                 else if(r.Peek(true) == '<'){
-                    return new Mail_t_Mailbox(word != null ? MIME_Encoding_EncodedWord.DecodeS(TextUtils.UnQuoteString(word.Trim())) : null,r.ReadParenthesized());
+                    string? displayName = (word != null ? MIME_Encoding_EncodedWord.DecodeS(TextUtils.UnQuoteString(word.Trim())) : null);
+                    string  address = r.ReadParenthesized();
+                    
+                    if (!AddrSpec.TryParse(address, out AddrSpec? addrSpec)) {
+                        address = RemoveAddressWhitespace(address);
+                        addrSpec = AddrSpec.Parse(address);
+                    }
+
+                    return new Mail_t_Mailbox(displayName, addrSpec);
                 }
                 // addr-spec
                 else{
@@ -81,7 +104,6 @@ namespace LumiSoft.Net.Mail
         }
 
         #endregion
-
         
         #region method override ToString
 
@@ -97,20 +119,58 @@ namespace LumiSoft.Net.Mail
         public override string ToString(HeaderEncoding encoding)
         {
             bool utf8 = (encoding == HeaderEncoding.Utf8 || m_pAddress.RequiresUtf8);
+            string address = m_pAddress.ToString(!utf8);
+
             if(string.IsNullOrEmpty(m_DisplayName)){
-                return m_pAddress.ToString(!utf8);
+                return address;
             }
             else{
                 if(!utf8 && MIME_Encoding_EncodedWord.MustEncode(m_DisplayName)){
-                    return MIME_Encoding_EncodedWord.EncodeS(MIME_EncodedWordEncoding.B,Encoding.UTF8,true,m_DisplayName) + " " + "<" + m_pAddress.ToString(utf8) + ">";
+                    string displayName = MIME_Encoding_EncodedWord.EncodeS(MIME_EncodedWordEncoding.B,Encoding.UTF8,true,m_DisplayName);
+                    return  $"{displayName} <{address}>";
                 }
-                else if(System.Text.RegularExpressions.Regex.IsMatch(m_DisplayName,@"[""(),:;<>@\[\\\]]")){
-                    return TextUtils.QuoteString(m_DisplayName) + " " + "<" + m_pAddress.ToString(!utf8) + ">";
+                else if(MIME_Utils.NeedsQuoting(m_DisplayName)){
+                    return TextUtils.QuoteString(m_DisplayName) + " " + "<" + address + ">";
                 }
                 else{
-                    return m_DisplayName + " " + "<" + m_pAddress.ToString(!utf8) + ">";
+                    return m_DisplayName + " " + "<" + address + ">";
                 }
             }
+        }
+
+        #endregion
+
+
+        #region static method RemoveAddressWhitespace
+
+        private static string RemoveAddressWhitespace(string address)
+        {
+            StringBuilder result = new StringBuilder(address.Length);
+            bool quoted = false;
+            bool escaped = false;
+
+            foreach(char c in address){
+                if(escaped){
+                    result.Append(c);
+                    escaped = false;
+                }
+                else if(quoted && c == '\\'){
+                    result.Append(c);
+                    escaped = true;
+                }
+                else if(c == '"'){
+                    quoted = !quoted;
+                    result.Append(c);
+                }
+                else if(!quoted && (c == ' ' || c == '\t' || c == '\r' || c == '\n')){
+                    continue;
+                }
+                else{
+                    result.Append(c);
+                }
+            }
+
+            return result.ToString();
         }
 
         #endregion

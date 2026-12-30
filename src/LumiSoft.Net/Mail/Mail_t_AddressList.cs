@@ -60,68 +60,16 @@ namespace LumiSoft.Net.Mail
                 group-list      =   mailbox-list / CFWS / obs-group-list
             */
 
-            MIME_Reader        r      = new MIME_Reader(value);
             Mail_t_AddressList retVal = new Mail_t_AddressList();
-            while(true){
-                string? word = r.QuotedReadToDelimiter(new char[]{',','<',':'});
-                // We processed all data.
-                if(word == null){
-                    break;
-                }
-                // group
-                else if(r.Peek(true) == ':'){
-                    string? displayName = word != null ? MIME_Encoding_EncodedWord.DecodeS(TextUtils.UnQuoteString(word)) : null;
-                    
-                    // Consume ':'
-                    r.Char(true);
-           
-                    List<Mail_t_Mailbox> members = new List<Mail_t_Mailbox>();
-                    while (true){
-                        word = r.QuotedReadToDelimiter(new char[]{',','<',':',';'});
-                        // We processed all data.
-                        if((word == null && r.Available == 0) || r.Peek(false) == ';'){
-                            break;
-                        }
-                        // Invalid address list value.
-                        else if(string.IsNullOrEmpty(word)){
-                            throw new ParseException("The address list contains an invalid group member.");
-                        }
-                        // name-addr
-                        else if(r.Peek(true) == '<'){  
-                            members.Add(new Mail_t_Mailbox(word != null ? MIME_Encoding_EncodedWord.DecodeS(TextUtils.UnQuoteString(word)) : null,r.ReadParenthesized()));                    
-                        }
-                        // addr-spec
-                        else{
-                            members.Add(new Mail_t_Mailbox(null,word));
-                        }
-                       
-                        // We reached at the end of group.
-                        if(r.Peek(true) == ';'){
-                            r.Char(true);
-                            break;
-                        }
-                        // We have more addresses.
-                        if(r.Peek(true) == ','){
-                            r.Char(false);
-                        }
-                    }
 
-                    Mail_t_Group group = new Mail_t_Group(displayName,members.ToArray());
-                    retVal.Add(group);
-                }
-                // name-addr
-                else if(r.Peek(true) == '<'){
-                    retVal.Add(new Mail_t_Mailbox(word != null ? MIME_Encoding_EncodedWord.DecodeS(TextUtils.UnQuoteString(word.Trim())) : null,r.ReadParenthesized()));                    
-                }
-                // addr-spec
-                else{
-                    retVal.Add(new Mail_t_Mailbox(null,word));
+            string uncommentedValue = MIME_Utils.StripCommentsOutsideQuotes(value);
+            foreach (string address in SplitTopLevelAddresses(uncommentedValue)) {
+                string trimmed = address.Trim();
+                if (trimmed.Length == 0) {
+                    continue;
                 }
 
-                // We have more addresses.
-                if(r.Peek(true) == ','){
-                    r.Char(false);
-                }
+                retVal.Add(Mail_t_Address.Parse(trimmed));
             }
 
             return retVal;
@@ -251,6 +199,125 @@ namespace LumiSoft.Net.Mail
         {
             m_IsModified = false;
         }
+
+        #endregion
+
+
+        #region static method SplitTopLevelAddresses
+
+        /// <summary>
+        /// Splits a comment-stripped RFC 5322 address-list string into top-level item strings,
+        /// preserving group spans (<c>name: members;</c>), skipping empty/whitespace-only slices,
+        /// and ignoring delimiters inside quotes, angle brackets, or domain literals.
+        /// </summary>
+        /// <param name="input">The header value after comment stripping.</param>
+        /// <returns>A list of raw top-level address or group strings.</returns>
+        internal static List<string> SplitTopLevelAddresses(string input)
+        {
+            var result = new List<string>();
+            if (string.IsNullOrEmpty(input)) {
+                return result;
+            }
+
+            int start = 0;
+            bool inQuotes = false;
+            int bracketDepth = 0;
+            int angleDepth = 0;
+            bool inGroup = false;
+            bool seenAtBeforeColon = false;
+
+            for (int i = 0; i < input.Length; i++) {
+                char c = input[i];
+
+                // Skip escaped characters inside quoted strings (e.g., \", \\).
+                if (c == '\\' && inQuotes) {
+                    if (i + 1 < input.Length) {
+                        i++;
+                    }
+
+                    continue;
+                }
+
+                if (c == '"') {
+                    inQuotes = !inQuotes;
+                    continue;
+                }
+
+                if (inQuotes) {
+                    continue;
+                }
+
+                if (c == '[') {
+                    bracketDepth++;
+                    continue;
+                }
+
+                if (c == ']' && bracketDepth > 0) {
+                    bracketDepth--;
+                    continue;
+                }
+
+                if (c == '<') {
+                    angleDepth++;
+                    continue;
+                }
+
+                if (c == '>' && angleDepth > 0) {
+                    angleDepth--;
+                    continue;
+                }
+
+                if (bracketDepth == 0 && angleDepth == 0) {
+                    if (c == '@' && !inGroup) {
+                        seenAtBeforeColon = true;
+                    }
+                    else if (c == ':' && !inGroup && !seenAtBeforeColon) {
+                        inGroup = true;
+                    }
+                    else if (c == ';' && inGroup) {
+                        string groupSlice = input.Substring(start, i - start + 1);
+                        if (!string.IsNullOrWhiteSpace(groupSlice)) {
+                            result.Add(groupSlice);
+                        }
+
+                        inGroup = false;
+                        seenAtBeforeColon = false;
+
+                        // Consume an immediately following ',' (after optional whitespace) so ";, next"
+                        // does not leave an empty item behind.
+                        int next = i + 1;
+                        while (next < input.Length && char.IsWhiteSpace(input[next])) {
+                            next++;
+                        }
+
+                        if (next < input.Length && input[next] == ',') {
+                            i = next;
+                        }
+
+                        start = i + 1;
+                    }
+                    else if (c == ',' && !inGroup) {
+                        string slice = input.Substring(start, i - start);
+                        if (!string.IsNullOrWhiteSpace(slice)) {
+                            result.Add(slice);
+                        }
+
+                        start = i + 1;
+                        seenAtBeforeColon = false;
+                    }
+                }
+            }
+
+            if (start < input.Length) {
+                string tail = input.Substring(start);
+                if (!string.IsNullOrWhiteSpace(tail)) {
+                    result.Add(tail);
+                }
+            }
+
+            return result;
+        }
+
 
         #endregion
 

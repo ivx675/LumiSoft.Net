@@ -57,27 +57,16 @@ namespace LumiSoft.Net.Mail
                 throw new ArgumentNullException(nameof(value));
             }
 
-            MIME_Reader        r      = new MIME_Reader(value);
             Mail_t_MailboxList retVal = new Mail_t_MailboxList();
-            while(true){
-                string? word = r.QuotedReadToDelimiter(new char[]{',','<'});
-                // We processed all data.
-                if(word == null){
-                    break;
-                }
-                // name-addr
-                else if(r.Peek(true) == '<'){
-                    retVal.Add(new Mail_t_Mailbox(word != null ? MIME_Encoding_EncodedWord.DecodeS(TextUtils.UnQuoteString(word.Trim())) : null,r.ReadParenthesized()));                    
-                }
-                // addr-spec
-                else{
-                    retVal.Add(new Mail_t_Mailbox(null,word));
+
+            string uncommentedValue = MIME_Utils.StripCommentsOutsideQuotes(value);
+            foreach (string address in Mail_t_AddressList.SplitTopLevelAddresses(uncommentedValue)) {
+                string trimmed = address.Trim();
+                if (trimmed.Length == 0) {
+                    continue;
                 }
 
-                // We have more addresses.
-                if(r.Peek(true) == ','){
-                    r.Char(false);
-                }
+                retVal.Add(Mail_t_Mailbox.Parse(trimmed));
             }
 
             return retVal;

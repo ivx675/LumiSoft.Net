@@ -23,6 +23,41 @@ namespace LumiSoft.Net.Mail
         }
 
 
+        #region static method Parse
+
+        /// <summary>
+        /// Parses an RFC 5322 address string into either a <see cref="Mail_t_Group"/>
+        /// or a <see cref="Mail_t_Mailbox"/>.
+        /// </summary>
+        /// <param name="value">The address string to parse.</param>
+        /// <returns>A parsed <see cref="Mail_t_Address"/> instance.</returns>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="value"/> is <see langword="null"/>.
+        /// </exception>
+        /// <exception cref="FormatException">
+        /// Thrown when <paramref name="value"/> is empty or not a valid RFC 5322 address.
+        /// </exception>
+        public static Mail_t_Address Parse(string value)
+        {
+            if (value == null) {
+                throw new ArgumentNullException(nameof(value));
+            }
+
+            string trimmed = value.Trim();
+            if (trimmed.Length == 0) {
+                throw new FormatException("Address value cannot be empty.");
+            }
+
+            // Distinguish a group (display-name ":" [group-list] ";") from a mailbox.
+            if (IsGroup(trimmed)) {
+                return Mail_t_Group.Parse(trimmed);
+            }
+
+            return Mail_t_Mailbox.Parse(trimmed);
+        }
+
+        #endregion
+
         #region abstract method ToString
 
         /// <summary>
@@ -61,6 +96,66 @@ namespace LumiSoft.Net.Mail
         public string ToString(bool utf8)
         {
             return ToString(utf8 ? HeaderEncoding.Utf8 : HeaderEncoding.AsciiIfPossible);
+        }
+
+        #endregion
+        
+
+        #region static method IsGroup
+
+        /// <summary>
+        /// Quickly determines whether a trimmed address string is an RFC 5322 group
+        /// by requiring a trailing <c>;</c> and an unquoted <c>:</c> before any <c>@</c> or <c>&lt;</c>.
+        /// </summary>
+        /// <param name="value">The trimmed address string to inspect.</param>
+        /// <returns>
+        /// <see langword="true"/> if the string ends with <c>;</c> and contains an unquoted
+        /// <c>:</c> before <c>@</c> and <c>&lt;</c>; otherwise <see langword="false"/>.
+        /// </returns>
+        private static bool IsGroup(string value)
+        {
+            if (value.Length == 0 || value[value.Length - 1] != ';') {
+                return false;
+            }
+
+            // Fast path for the common case: no quotes at all.
+            int colonIndex = value.IndexOf(':');
+            if (colonIndex <= 0) {
+                return false;
+            }
+
+            if (value.IndexOf('"') < 0) {
+                int atIndex = value.IndexOf('@');
+                int angleIndex = value.IndexOf('<');
+                return (atIndex < 0 || colonIndex < atIndex) &&
+                       (angleIndex < 0 || colonIndex < angleIndex);
+            }
+
+            // Quoted path: respect escapes and quotes while scanning for ':' before '@' or '<'.
+            bool inQuotes = false;
+            for (int i = 0; i < value.Length - 1; i++) {
+                char c = value[i];
+
+                if (c == '\\' && inQuotes && i + 1 < value.Length - 1) {
+                    i++;
+                    continue;
+                }
+
+                if (c == '"') {
+                    inQuotes = !inQuotes;
+                }
+                else if (!inQuotes) {
+                    if (c == ':') {
+                        return true;
+                    }
+
+                    if (c == '@' || c == '<') {
+                        return false;
+                    }
+                }
+            }
+
+            return false;
         }
 
         #endregion
