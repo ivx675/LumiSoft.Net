@@ -2,6 +2,13 @@
 
 ## Version History
 
+### 10.10.0 (xx.01.2027)
+
+- Improved email address and mailbox list parsing to better follow RFC 5322 standards:
+  - Properly ignores parenthetical comments while preserving quoted display names and escaped characters.
+  - Handles empty or whitespace-only entries in mailbox lists more reliably.
+  - Improved quoting checks for display names containing special characters.
+
 ### 10.9.0 (27.12.2026)
 
 **MIME Internationalization Improvements**
