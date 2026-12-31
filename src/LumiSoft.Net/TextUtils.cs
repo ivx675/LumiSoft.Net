@@ -321,41 +321,6 @@ namespace LumiSoft.Net
 		#endregion
 
 
-		#region static method SplitString
-
-		/// <summary>
-		/// Splits string into string arrays.
-		/// </summary>
-		/// <param name="text">Text to split.</param>
-		/// <param name="splitChar">Char Char that splits text.</param>
-		/// <returns></returns>
-		public static string[] SplitString(string text,char splitChar)
-		{
-			ArrayList splitParts = new ArrayList();  // Holds splitted parts
-
-			int lastSplitPoint = 0;
-			int textLength     = text.Length;
-			for(int i=0;i<textLength;i++){
-				if(text[i] == splitChar){
-					// Add current currentSplitBuffer value to splitted parts list
-					splitParts.Add(text.Substring(lastSplitPoint,i - lastSplitPoint));
-
-					lastSplitPoint = i + 1;
-				}
-			}
-			// Add last split part to splitted parts list
-			if(lastSplitPoint <= textLength){
-				splitParts.Add(text.Substring(lastSplitPoint));
-			}
-
-			string[] retVal = new string[splitParts.Count];
-			splitParts.CopyTo(retVal,0);
-
-			return retVal;
-		}
-
-		#endregion
-
 
         #region static method IsToken
 
@@ -399,5 +364,77 @@ namespace LumiSoft.Net
         }
 
         #endregion
+
+
+        #region static method ContainsControlChars
+
+        /// <summary>
+        /// Determines whether the specified string contains any Unicode control characters.
+        /// </summary>
+        /// <param name="value">The string to inspect.</param>
+        /// <param name="allowHorizontalTab">
+        /// <see langword="true"/> to ignore horizontal tab (<c>'\t'</c>); otherwise, <see langword="false"/>.
+        /// </param>
+        /// <returns>
+        /// <see langword="true"/> if <paramref name="value"/> contains a disallowed control character;
+        /// otherwise, <see langword="false"/>.
+        /// </returns>
+        public static bool ContainsControlChars(string value, bool allowHorizontalTab = false)
+        {
+            if (string.IsNullOrEmpty(value))
+                return false;
+
+            foreach (char c in value)
+            {
+                if (allowHorizontalTab && c == '\t')
+                    continue;
+
+                if (char.IsControl(c))
+                    return true;
+            }
+
+            return false;
+        }
+
+        #endregion
+
+
+
+
+        #region static method SplitString
+
+        /// <summary>
+        /// Splits string into string arrays.
+        /// </summary>
+        /// <param name="text">Text to split.</param>
+        /// <param name="splitChar">Char Char that splits text.</param>
+        /// <returns></returns>
+        [Obsolete("Deprecated.")]
+		public static string[] SplitString(string text,char splitChar)
+		{
+			ArrayList splitParts = new ArrayList();  // Holds splitted parts
+
+			int lastSplitPoint = 0;
+			int textLength     = text.Length;
+			for(int i=0;i<textLength;i++){
+				if(text[i] == splitChar){
+					// Add current currentSplitBuffer value to splitted parts list
+					splitParts.Add(text.Substring(lastSplitPoint,i - lastSplitPoint));
+
+					lastSplitPoint = i + 1;
+				}
+			}
+			// Add last split part to splitted parts list
+			if(lastSplitPoint <= textLength){
+				splitParts.Add(text.Substring(lastSplitPoint));
+			}
+
+			string[] retVal = new string[splitParts.Count];
+			splitParts.CopyTo(retVal,0);
+
+			return retVal;
+		}
+
+		#endregion
     }
 }
