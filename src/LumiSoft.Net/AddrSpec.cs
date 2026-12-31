@@ -40,13 +40,28 @@ namespace LumiSoft.Net
         /// brackets, such as <c>[192.168.1.1]</c> or <c>[IPv6:2001:db8::1]</c>.
         /// </param>
         /// <exception cref="ArgumentNullException">
-        /// <paramref name="localPart"/> or <paramref name="domain"/> is <see langword="null"/>.
+        /// Thrown if <paramref name="localPart"/> or <paramref name="domain"/>
+        /// is <see langword="null"/>.
         /// </exception>
-        /// <exception cref="ArgumentException">The specified domain is invalid.</exception>
+        /// <exception cref="ArgumentException">
+        /// Thrown if <paramref name="localPart"/> is empty, if either
+        /// <paramref name="localPart"/> or <paramref name="domain"/> contains
+        /// invalid characters, or if the domain is invalid.
+        /// </exception>
         public AddrSpec(string localPart, string domain, bool isDomainLiteral = false)
         {
             ArgumentNullException.ThrowIfNull(localPart);
+            if (localPart.Length == 0) {
+                throw new ArgumentException("The local-part cannot be empty.", nameof(localPart));
+            }
             ArgumentNullException.ThrowIfNull(domain);
+
+            if(TextUtils.ContainsControlChars(localPart, allowHorizontalTab: true)) {
+                throw new ArgumentException("The local-part cannot contain control characters.", nameof(localPart));
+            }
+            if(TextUtils.ContainsControlChars(domain)) {
+                throw new ArgumentException("The domain cannot contain control characters.", nameof(domain));
+            }
 
             if (!isDomainLiteral) {
                 domain = NormalizeDomain(domain);
