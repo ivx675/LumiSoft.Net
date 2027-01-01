@@ -379,7 +379,7 @@ namespace LumiSoft.Net
         /// <see langword="true"/> if <paramref name="value"/> contains a disallowed control character;
         /// otherwise, <see langword="false"/>.
         /// </returns>
-        public static bool ContainsControlChars(string value, bool allowHorizontalTab = false)
+        public static bool ContainsControlChars(string? value, bool allowHorizontalTab = false)
         {
             if (string.IsNullOrEmpty(value))
                 return false;
