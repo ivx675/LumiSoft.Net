@@ -57,7 +57,7 @@ namespace LumiSoft.Net
             ArgumentNullException.ThrowIfNull(domain);
 
             if(TextUtils.ContainsControlChars(localPart, allowHorizontalTab: true)) {
-                throw new ArgumentException("The local-part cannot contain control characters.", nameof(localPart));
+                throw new ArgumentException("The local-part contains invalid control characters.", nameof(localPart));
             }
             if(TextUtils.ContainsControlChars(domain)) {
                 throw new ArgumentException("The domain cannot contain control characters.", nameof(domain));
