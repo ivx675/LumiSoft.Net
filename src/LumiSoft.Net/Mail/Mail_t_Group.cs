@@ -21,11 +21,21 @@ namespace LumiSoft.Net.Mail
         /// <summary>
         /// Initializes a new instance of the <see cref="Mail_t_Group"/> class.
         /// </summary>
-        /// <param name="displayName">The group display name. A <see langword="null"/> value means that it is not specified.</param>
+        /// <param name="displayName">
+        /// The optional group display name.
+        /// </param>
         /// <param name="members">The mailbox members of the group.</param>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="members"/> is <see langword="null"/>.</exception>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown if <paramref name="members"/> is <see langword="null"/>.
+        /// </exception>
+        /// <exception cref="ArgumentException">
+        /// Thrown if <paramref name="displayName"/> contains invalid control characters.
+        /// </exception>
         public Mail_t_Group(string? displayName,Mail_t_Mailbox[] members)
         {
+            if(TextUtils.ContainsControlChars(displayName, allowHorizontalTab: true)) {
+                throw new ArgumentException("The display name contains invalid control characters.", nameof(displayName));
+            }
             if(members == null) {
                 throw new ArgumentNullException(nameof(members));
             }

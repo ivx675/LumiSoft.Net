@@ -33,6 +33,9 @@ namespace LumiSoft.Net.Mail
         /// <exception cref="ArgumentNullException">
         /// Thrown if <paramref name="address"/> is <see langword="null"/>.
         /// </exception>
+        /// <exception cref="ArgumentException">
+        /// Thrown if <paramref name="displayName"/> contains invalid control characters.
+        /// </exception>
         /// <exception cref="FormatException">
         /// Thrown if <paramref name="address"/> is not a valid email address.
         /// </exception>
@@ -49,8 +52,14 @@ namespace LumiSoft.Net.Mail
         /// <exception cref="ArgumentNullException">
         /// Thrown if <paramref name="address"/> is <see langword="null"/>.
         /// </exception>
+        /// <exception cref="ArgumentException">
+        /// Thrown if <paramref name="displayName"/> contains invalid control characters.
+        /// </exception>
         public Mail_t_Mailbox(string? displayName, AddrSpec address)
         {
+            if(TextUtils.ContainsControlChars(displayName, allowHorizontalTab: true)) {
+                throw new ArgumentException("The display name contains invalid control characters.", nameof(displayName));
+            }
             ArgumentNullException.ThrowIfNull(address);
 
             m_DisplayName = displayName;
