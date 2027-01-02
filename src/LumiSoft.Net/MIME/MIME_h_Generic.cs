@@ -33,7 +33,8 @@ namespace LumiSoft.Net.MIME
         /// is <see langword="null"/>.
         /// </exception>
         /// <exception cref="ArgumentException">
-        /// Thrown if <paramref name="name"/> is empty.
+        /// Thrown if <paramref name="name"/> is empty or if
+        /// <paramref name="value"/> contains invalid control characters.
         /// </exception>
         public MIME_h_Generic(string name,string value)
         {
@@ -45,6 +46,9 @@ namespace LumiSoft.Net.MIME
             }
             if(value == null){
                 throw new ArgumentNullException(nameof(value));
+            }
+            if (ContainsInvalidControlChars(value)) {
+                throw new ArgumentException("The header field value contains invalid control characters.",nameof(value));
             }
 
             m_Name  = name;
@@ -117,6 +121,46 @@ namespace LumiSoft.Net.MIME
         #endregion
 
 
+        #region static method ContainsInvalidControlChars
+
+        /// <summary>
+        /// Determines whether the specified header field value contains invalid
+        /// control characters.
+        /// </summary>
+        /// <param name="value">The header field value to examine.</param>
+        /// <returns>
+        /// <see langword="true"/> if the value contains invalid control characters;
+        /// otherwise <see langword="false"/>.
+        /// </returns>
+        /// <remarks>
+        /// Horizontal tabs and CRLF sequences followed by a space or horizontal tab
+        /// are permitted. All other control characters are considered invalid.
+        /// </remarks>
+        private static bool ContainsInvalidControlChars(string value)
+        {
+            for (int i = 0; i < value.Length; i++) {
+                char c = value[i];
+
+                if (c == '\r') {
+                    if (i + 2 >= value.Length ||
+                        value[i + 1] != '\n' ||
+                        (value[i + 2] != ' ' && value[i + 2] != '\t')) {
+                        return true;
+                    }
+
+                    i++; // Skip LF.
+                }
+                else if (c != '\t' && char.IsControl(c)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        #endregion
+
+
         #region Properties implementation
 
         /// <summary>
@@ -161,7 +205,12 @@ namespace LumiSoft.Net.MIME
         /// <summary>
         /// Gets or sets the header field value.
         /// </summary>
-        /// <exception cref="ArgumentNullException">Thrown when the assigned value is <see langword="null"/>.</exception>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown if the assigned value is <see langword="null"/>.
+        /// </exception>
+        /// <exception cref="ArgumentException">
+        /// Thrown if the assigned value contains invalid control characters.
+        /// </exception>
         public string Value
         {
             get{ return m_Value; }
@@ -169,6 +218,9 @@ namespace LumiSoft.Net.MIME
             set{
                 if(value == null){
                     throw new ArgumentNullException(nameof(value));
+                }
+                if (ContainsInvalidControlChars(value)) {
+                    throw new ArgumentException("The header field value contains invalid control characters.",nameof(value));
                 }
 
                 m_Value = value;

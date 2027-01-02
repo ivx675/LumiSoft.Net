@@ -25,8 +25,14 @@ namespace LumiSoft.Net.MIME
         /// </summary>
         /// <param name="name">The header field name.</param>
         /// <param name="value">The unstructured header field value.</param>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="name"/> or <paramref name="value"/> is <see langword="null"/>.</exception>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="name"/> is empty.</exception>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown if <paramref name="name"/> or <paramref name="value"/>
+        /// is <see langword="null"/>.
+        /// </exception>
+        /// <exception cref="ArgumentException">
+        /// Thrown if <paramref name="name"/> is empty or if
+        /// <paramref name="value"/> contains invalid control characters.
+        /// </exception>
         public MIME_h_Unstructured(string name,string value)
         {
             if(name == null){
@@ -37,6 +43,9 @@ namespace LumiSoft.Net.MIME
             }
             if(value == null){
                 throw new ArgumentNullException(nameof(value));
+            }
+            if (TextUtils.ContainsControlChars(value, allowHorizontalTab: true)) {
+                throw new ArgumentException("The header field value contains invalid control characters.",nameof(value));
             }
 
             m_Name  = name;
@@ -151,7 +160,12 @@ namespace LumiSoft.Net.MIME
         /// <summary>
         /// Gets or sets the unstructured header field value.
         /// </summary>
-        /// <exception cref="ArgumentNullException">Thrown when the assigned value is <see langword="null"/>.</exception>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown if the assigned value is <see langword="null"/>.
+        /// </exception>
+        /// <exception cref="ArgumentException">
+        /// Thrown if the assigned value contains invalid control characters.
+        /// </exception>
         public string Value
         {
             get{ return m_Value; }
@@ -159,6 +173,9 @@ namespace LumiSoft.Net.MIME
             set{
                 if(value == null){
                     throw new ArgumentNullException(nameof(value));
+                }
+                if (TextUtils.ContainsControlChars(value, allowHorizontalTab: true)) {
+                    throw new ArgumentException("The header field value contains invalid control characters.",nameof(value));
                 }
 
                 m_Value = value;
