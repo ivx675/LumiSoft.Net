@@ -14,21 +14,18 @@ namespace LumiSoft.Net.MIME
         private string? m_Value      = null;
 
         /// <summary>
-        /// Initializes a new instance of the
-        /// <see cref="MIME_h_Parameter"/> class.
+        /// Initializes a new instance of the <see cref="MIME_h_Parameter"/> class.
         /// </summary>
-        /// <param name="name">
-        /// Parameter name.
-        /// </param>
+        /// <param name="name">The parameter name.</param>
         /// <param name="value">
-        /// Parameter value, or <see langword="null"/> if not specified.
+        /// The parameter value, or <see langword="null"/> if not specified.
         /// </param>
         /// <exception cref="ArgumentNullException">
-        /// Raised when <paramref name="name"/> is
-        /// <see langword="null"/>.
+        /// Thrown if <paramref name="name"/> is <see langword="null"/>.
         /// </exception>
         /// <exception cref="ArgumentException">
-        /// Raised when <paramref name="name"/> is empty.
+        /// Thrown if <paramref name="name"/> is empty or if
+        /// <paramref name="value"/> contains invalid control characters.
         /// </exception>
         public MIME_h_Parameter(string name,string? value)
         {
@@ -37,6 +34,9 @@ namespace LumiSoft.Net.MIME
             }
             if(string.IsNullOrEmpty(name)) {
                 throw new ArgumentException("Parameter name cannot be empty.",nameof(name));
+            }
+            if (TextUtils.ContainsControlChars(value, allowHorizontalTab: true)) {
+                throw new ArgumentException("The parameter value contains invalid control characters.",nameof(value));
             }
 
             m_Name  = name;
@@ -67,11 +67,18 @@ namespace LumiSoft.Net.MIME
         /// Gets or sets the parameter value, or <see langword="null"/> if the
         /// value is not specified.
         /// </summary>
+        /// <exception cref="ArgumentException">
+        /// Thrown if the assigned value contains invalid control characters.
+        /// </exception>
         public string? Value
         {
             get{ return m_Value; }
 
             set{ 
+                if (TextUtils.ContainsControlChars(value, allowHorizontalTab: true)) {
+                    throw new ArgumentException("The parameter value contains invalid control characters.",nameof(value));
+                }
+
                 m_Value      = value;
                 m_IsModified = true;
             }
